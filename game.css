@@ -422,3 +422,19 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 @keyframes fshineV { to { background-position: 0 -200%; } }
 #fight.cine .ult { opacity: 0; }
 .f-cutin .band { height: 40%; }
+
+/* slash-wipe transition between cutscenes and into the fight */
+.f-wipe { position: absolute; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; visibility: hidden; }
+.f-wipe.go { visibility: visible; }
+.f-wipe i { position: absolute; top: -20%; bottom: -20%; left: -15%; width: 130%; transform: translateX(120%) skewX(-18deg); }
+.f-wipe i:nth-child(1) { background: var(--accent); }
+.f-wipe i:nth-child(2) { background: var(--ink, #1a0f08); }
+.f-wipe i:nth-child(3) { background: #fff; width: 6%; left: 4%; }
+.f-wipe.go i { animation: wipeBar 1s cubic-bezier(.7,0,.3,1) both; }
+.f-wipe.go i:nth-child(2) { animation-delay: .1s; }
+.f-wipe.go i:nth-child(3) { animation-delay: .12s; }
+.f-wipe b { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 400; font-size: clamp(4rem, 24vmin, 13rem); letter-spacing: .04em; font-family: Bangers, sans-serif; color: var(--gold, #ffcf2e); -webkit-text-stroke: 4px var(--ink, #1a0f08); paint-order: stroke fill; text-shadow: 6px 6px 0 var(--ink, #1a0f08); opacity: 0; }
+.f-wipe.go b:not(:empty) { animation: wipeTxt 1s ease both; }
+@keyframes wipeBar { 0% { transform: translateX(120%) skewX(-18deg); } 40%, 52% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(-125%) skewX(-18deg); } }
+@keyframes wipeTxt { 0%, 28% { opacity: 0; transform: scale(1.6); } 40% { opacity: 1; transform: scale(1); } 56% { opacity: 1; transform: scale(1.05); } 70%, 100% { opacity: 0; transform: scale(.9) translateX(-30%); } }
+@media (prefers-reduced-motion: reduce) { .f-wipe.go i { animation-duration: .5s; } }

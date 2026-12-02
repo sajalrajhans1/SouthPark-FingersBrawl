@@ -448,11 +448,20 @@
     box.style.setProperty("--accent", o.accent || "#e0241b");
     v.muted = !o.audio; v.volume = S.voice / 100; v.currentTime = 0;
     v.src = vidBlob[name] || ("./assets/video/" + name + ".mp4");
-    G.vid = { end: o.onEnd, maxT: o.max || 7 };
-    const finish = () => { if (!G.vid) return; const cb = G.vid.end; G.vid = null; v.pause(); v.onended = null; box.classList.remove("on"); if (cb) cb(); };
+    G.vid = { end: o.onEnd, lastT: -1, stall: 0 };
+    // the clip always plays to its natural end; we only bail out if playback genuinely stalls
+    const finish = () => { if (!G.vid) return; const cb = G.vid.end; G.vid = null; v.pause(); v.onended = null; if (!o.hold) box.classList.remove("on"); if (cb) cb(); };
     G.vid.finish = finish; v.onended = finish; v.onerror = finish;
     box.classList.add("on"); v.play().catch(() => { v.muted = true; v.play().catch(finish); });
   }
+  // slash-wipe transition: bars sweep in, `mid` runs while the screen is covered, bars sweep out
+  function wipe(mid, accent, text) {
+    const w = $("fWipe"); w.style.setProperty("--accent", accent || "#e0241b"); w.querySelector("b").textContent = text || "";
+    w.classList.remove("go"); void w.offsetWidth; w.classList.add("go"); Snd.sfx("whoosh_big", .55);
+    setTimeout(() => { if (G.on) mid(); }, 430);
+    setTimeout(() => w.classList.remove("go"), 1000);
+  }
+  const hideVid = () => $("fVideo").classList.remove("on");
   /* ---------- specials & finishers ---------- */
   function cutin(f) {
     el.cut.classList.toggle("right", f === ply); el.cut.style.setProperty("--accent", ACCENT[f.id]);
@@ -489,7 +498,7 @@
     if (hasVid) { // 1) "ULTIMATE MOVE" strip  2) full-screen cutscene  3) the hits land
       G.seq = { t: 0, i: 0, steps: [[1.25, () => {
         el.cut.classList.remove("on"); G.seq = null;
-        playVideo("special_" + att.id, { kicker: "ULTIMATE MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], max: 5.5, onEnd: () => { G.seq = { t: .95, steps, i: 0 }; } });
+        playVideo("special_" + att.id, { kicker: "ULTIMATE MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], hold: true, onEnd: () => wipe(() => { hideVid(); G.seq = { t: .95, steps, i: 0 }; }, ACCENT[att.id]) });
       }]] };
     } else G.seq = { t: 0, steps, i: 0 };
   }
@@ -570,9 +579,9 @@
     G.t = 0; G.tlI = 0;
     if (i === 0 && !G.roasted && VIDS.has("roast_" + opp.id) && VIDS.has("roast_" + ply.id)) {
       G.roasted = true; G.state = "intro0"; el.hud.classList.add("hide"); el.root.classList.add("cine"); G.tl = []; 
-      playVideo("roast_" + opp.id, { kicker: "PRE-FIGHT TRASH TALK", title: NAMES[opp.id], line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, max: 7,
-        onEnd: () => playVideo("roast_" + ply.id, { kicker: "YOUR COMEBACK", title: NAMES[ply.id], line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, max: 7,
-          onEnd: () => phaseIntro(0, seed) }) });
+      playVideo("roast_" + opp.id, { kicker: "PRE-FIGHT TRASH TALK", title: NAMES[opp.id], line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, hold: true,
+        onEnd: () => wipe(() => playVideo("roast_" + ply.id, { kicker: "YOUR COMEBACK", title: NAMES[ply.id], line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, hold: true,
+          onEnd: () => wipe(() => { hideVid(); phaseIntro(0, seed); }, "#ffcf2e", "FIGHT!") }), ACCENT[ply.id], "VS") });
       return;
     }
     if (i === 0) {
@@ -667,7 +676,7 @@
   }
   function tick(raw) {
     if (!G.on || G.paused) return;
-    if (G.vid) { G.vid.maxT -= raw; if (G.vid.maxT <= 0) G.vid.finish(); return; }
+    if (G.vid) { const v = $("fVid"); if (!v.paused && v.currentTime > G.vid.lastT) { G.vid.lastT = v.currentTime; G.vid.stall = 0; } else if ((G.vid.stall += raw) > 4) G.vid.finish(); return; }
     if (G.hitstop > 0) { G.hitstop -= raw; return; }
     if (G.slowT > 0) { G.slowT -= raw; if (G.slowT <= 0) G.timeScale = 1; }
     const dt = raw * G.timeScale;
