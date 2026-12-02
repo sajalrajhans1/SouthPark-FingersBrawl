@@ -139,7 +139,7 @@
 /* ---------- FIGHT SCREEN ---------- */
 #fight { position: fixed; inset: 0; z-index: 60; display: none; background: #1a0f08; overflow: hidden; font-family: Bangers, "Russo One", sans-serif; color: var(--ink); user-select: none; }
 #fight.on { display: block; }
-.f-arena { position: absolute; left: 0; right: 0; top: 0; height: 69%; overflow: hidden; background: #cfd8de; }
+.f-arena { position: absolute; left: 0; right: 0; top: 0; height: 69%; overflow: hidden; background: linear-gradient(#c9cdd0, #e2dcd2 60%); }
 .f-cam { position: absolute; inset: 0; transform-origin: 50% 70%; will-change: transform; transition: transform .35s cubic-bezier(.2,.9,.3,1); }
 .f-bg { position: absolute; inset: -3% -22%; will-change: transform; background: url(./assets/ui/fight_arena_background.webp) center 78% / cover no-repeat; }
 .f-cam.zoom { transform: scale(1.12); }
@@ -464,3 +464,65 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 .confetti i { position: absolute; top: -4%; width: 10px; height: 16px; border: 2px solid var(--ink); border-radius: 2px; animation: confettiFall 3s cubic-bezier(.3,.6,.5,1) both; }
 @keyframes confettiFall { from { transform: translate(0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } to { transform: translate(var(--dx), 108vh) rotate(var(--r)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* ultimate callout: the meter fills to 100% -> FULL! (transform/opacity only, so it stays smooth) */
+.f-ult { position: absolute; inset: 0; z-index: 33; display: grid; place-items: center; pointer-events: none; visibility: hidden; }
+.f-ult.on { visibility: visible; }
+.uc-card { display: flex; align-items: center; gap: clamp(12px, 2.4vw, 28px); width: min(720px, 90vw); padding: clamp(14px, 2.4vh, 26px) clamp(16px, 3vw, 32px);
+  background: var(--halftone), var(--paper); border: 6px solid var(--ink); border-radius: 22px; box-shadow: 10px 10px 0 var(--ink), 0 0 0 8px var(--accent);
+  opacity: 0; transform: scale(.6) rotate(-3deg); }
+.f-ult.on .uc-card { animation: ucIn .45s cubic-bezier(.2,1.3,.4,1) forwards; }
+.f-ult.out .uc-card { animation: ucOut .22s ease-in forwards; }
+.uc-card img { width: clamp(70px, 13vmin, 130px); height: clamp(70px, 13vmin, 130px); border-radius: 50%; border: 5px solid var(--ink); background: var(--accent); object-fit: cover; flex: none; }
+.uc-body { flex: 1; text-align: left; }
+.uc-body small { display: block; font-size: clamp(.9rem, 2.2vmin, 1.4rem); letter-spacing: .12em; color: #9b2a1c; }
+.uc-bar { position: relative; height: clamp(26px, 4.4vmin, 44px); margin: .3em 0; border: 5px solid var(--ink); border-radius: 14px; background: #3a2414; overflow: hidden; }
+.uc-bar i { position: absolute; inset: 0; background: linear-gradient(90deg, #ff7a00, var(--gold), #fff6b0); transform-origin: left center; transform: scaleX(.05); }
+.f-ult.on .uc-bar i { animation: ucFill .85s cubic-bezier(.4,0,.2,1) .2s forwards, ucGlow .3s ease-in-out 1.05s infinite alternate; }
+.uc-bar b { position: absolute; right: .5em; top: 50%; transform: translateY(-48%); font-weight: 400; font-size: clamp(1rem, 2.6vmin, 1.6rem); color: var(--ink); opacity: 0; }
+.f-ult.on .uc-bar b { animation: ucPop .2s ease 1.05s forwards; }
+.uc-head { font-size: clamp(2.4rem, 8vmin, 5rem); line-height: 1.05; margin: .05em 0 .2em; color: var(--gold); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink);
+  opacity: 0; transform: scale(2) rotate(-8deg); }
+.f-ult.on .uc-head { animation: ucStamp .3s cubic-bezier(.2,1.4,.4,1) 1.05s forwards; }
+.uc-sub { font: 800 clamp(.85rem, 2vmin, 1.2rem)/1.25 Nunito, sans-serif; color: #5a3a20; opacity: 0; }
+.f-ult.on .uc-sub { animation: ucPop .3s ease 1.25s forwards; }
+@keyframes ucIn { to { opacity: 1; transform: scale(1) rotate(-1deg); } }
+@keyframes ucOut { from { opacity: 1; transform: scale(1) rotate(-1deg); } to { opacity: 0; transform: scale(1.15) rotate(0); } }
+@keyframes ucFill { to { transform: scaleX(1); } }
+@keyframes ucGlow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+@keyframes ucPop { to { opacity: 1; } }
+@keyframes ucStamp { to { opacity: 1; transform: scale(1) rotate(-4deg); } }
+.f-cam.focus { transition: transform .7s cubic-bezier(.25,.1,.25,1) !important; }
+/* ribbon that stays up while the ultimate's hits land */
+.f-ultrib { position: absolute; left: 50%; top: 20%; z-index: 31; pointer-events: none; text-align: center; padding: .25em 1.4em .15em; background: var(--accent); border: 5px solid var(--ink);
+  border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); color: #fff; opacity: 0; transform: translate(-50%, -30px) scale(.8); transition: opacity .2s, transform .3s cubic-bezier(.2,1.3,.4,1); }
+.f-ultrib.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.f-ultrib small { display: block; font-size: clamp(.8rem, 1.9vmin, 1.2rem); letter-spacing: .16em; color: var(--gold); -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; }
+.f-ultrib b { display: block; font-weight: 400; font-size: clamp(1.4rem, 4.4vmin, 3rem); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+.combo-pop.ultdmg { font-size: clamp(1.6rem, 5vmin, 3.6rem); color: #ff4a2e; top: 38% !important; }
+/* full-screen match winner screen */
+.f-card.final { left: 0; top: 0; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 3vh 4vw; display: grid; grid-template-columns: 1fr 1.15fr;
+  align-items: center; gap: 2vw; transform: scale(1.05); background: radial-gradient(circle at 26% 55%, var(--accent) 0, transparent 52%), var(--halftone), #1a1008; color: #fff; }
+.f-card.final.on { transform: none; }
+.fw-hero { position: relative; display: grid; place-items: center; height: 100%; }
+.fw-hero img { width: 100%; max-height: 84vh; object-fit: contain; filter: drop-shadow(12px 12px 0 rgba(0,0,0,.55)); animation: fwHero .7s cubic-bezier(.2,1.3,.4,1) both; }
+.fw-crown { position: absolute; top: 6%; left: 0; right: 0; margin: 0 auto; width: max-content; transform: rotate(-4deg); background: var(--gold); color: var(--ink); border: 5px solid var(--ink); border-radius: 14px;
+  padding: .15em .8em .05em; font-size: clamp(1.4rem, 4.4vmin, 3rem); box-shadow: 6px 6px 0 var(--ink); white-space: nowrap; animation: fwPop .4s cubic-bezier(.2,1.4,.4,1) .45s both; }
+.fw-draw { font-size: clamp(4rem, 16vmin, 10rem); color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.fw-info { text-align: center; }
+.fw-name { font-size: clamp(3rem, 12vmin, 8.5rem); line-height: .88; margin-top: .15em; color: var(--gold); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 8px 8px 0 var(--ink);
+  animation: fwPop .45s cubic-bezier(.2,1.4,.4,1) .15s both; }
+.fw-wins { font-size: clamp(1.5rem, 5vmin, 3.4rem); letter-spacing: .05em; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; animation: fwPop .4s ease .3s both; }
+.fw-you { display: inline-block; margin: .45em 0 .2em; padding: .12em .9em .02em; font-size: clamp(1.6rem, 5vmin, 3.2rem); border: 5px solid var(--ink); border-radius: 16px; box-shadow: 6px 6px 0 var(--ink);
+  transform: rotate(-3deg); animation: fwPop .4s cubic-bezier(.2,1.4,.4,1) .55s both; }
+.fw-you.win { background: var(--gold); color: var(--ink); } .fw-you.lose { background: #ff5a3c; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; } .fw-you.draw { background: #fff; color: var(--ink); }
+.fw-tag { font: 800 clamp(.9rem, 2vmin, 1.25rem) Nunito, sans-serif; color: #f1dcb8; margin-bottom: .3em; }
+.f-card.final .c-score { color: #fff; } .f-card.final .c-score span { -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; }
+@keyframes fwHero { from { opacity: 0; transform: translateX(-12vw) scale(.85); } to { opacity: 1; transform: none; } }
+@keyframes fwPop { from { opacity: 0; transform: scale(1.6); } to { opacity: 1; } }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .f-card.final { grid-template-columns: 1fr; grid-template-rows: 34vh auto; overflow: auto; }
+  .fw-hero img { max-height: 32vh; }
+}
+@media (prefers-reduced-motion: reduce) { .f-ult.on .uc-card, .fw-hero img, .fw-name, .fw-wins, .fw-you, .fw-crown { animation-duration: .01s !important; } }
+.f-card.final .c-line span { color: var(--ink); }

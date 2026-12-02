@@ -53,7 +53,8 @@
     backflip: { anim: "kick", fps: 8, imp: 3, dmg: 6.6, reach: .60, knock: .20, lift: 1.1, tier: 2, sfx: "kick", swing: "whoosh_big", jump: .65, flip: -1, flipT: .36, name: "SOMERSAULT KICK" },
     flurry: { anim: "jab",  fps: 24, imp: 2, dmg: 1.6, reach: .58, knock: .04, lift: 0,   tier: 0, sfx: "light", swing: "whoosh", chain: ["fist", "fist", "fist", "fistEnd"], name: "HUNDRED FISTS" },
     fist:  { anim: "jab",   fps: 26, imp: 2, dmg: 1.4, reach: .56, knock: .04, lift: 0,   tier: 0, sfx: "light", swing: "whoosh" },
-    fistEnd: { anim: "heavy", fps: 16, imp: 3, dmg: 2.6, reach: .60, knock: .80, lift: 0, tier: 2, sfx: "heavy", swing: "whoosh_big" }
+    fistEnd: { anim: "heavy", fps: 16, imp: 3, dmg: 2.6, reach: .60, knock: .80, lift: 0, tier: 2, sfx: "heavy", swing: "whoosh_big" },
+    spike: { anim: "heavy", fps: 8, imp: 3, dmg: 3.6, reach: .32, knock: .15, lift: 0, tier: 2, sfx: "heavy", swing: "whoosh_big", slam: true }
   };
   const WORDS_FX = ["pow", "bam", "wham", "crack", "smack", "bonk"];
   const LINES = {
@@ -121,12 +122,25 @@
       let v = 0; const t = setInterval(() => { v += .05; if (v >= target()) { clearInterval(t); a.volume = target(); } else a.volume = v; }, 50);
     },
     setVolumes() { if (this.music) this.music.volume = S.music / 100 * (this.musicName === "music_fight" ? .55 : .7); },
-    voice(char, key) { if (VO.has("vo_" + char + "_" + key)) this._say("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", "voiceEl"); },
-    ann(key) { if (VO.has("ann_" + key)) this._say("./assets/audio/vo/ann_" + key + ".mp3", "annEl"); },
-    _say(url, slot) {
-      if (!this.unlocked || !S.voice) return;
-      try { if (this[slot]) this[slot].pause(); const a = new Audio(url); a.volume = S.voice / 100; a.play().catch(() => {}); this[slot] = a; } catch (e) {}
-    }
+    // every spoken line (narrator or character) goes through ONE queue and plays to the end;
+    // a line that waited longer than `wait` seconds is dropped instead of being said late
+    q: [], cur: null, held: false,
+    voice(char, key, wait = 2.5) { if (VO.has("vo_" + char + "_" + key)) this._q("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", wait); },
+    ann(key, wait = 4) { if (VO.has("ann_" + key)) this._q("./assets/audio/vo/ann_" + key + ".mp3", wait); },
+    _q(url, wait) { if (!this.unlocked || !S.voice) return; this.q.push({ url, t: performance.now(), wait: wait * 1000 }); this._next(); },
+    _next() {
+      if (this.cur || this.held) return;
+      while (this.q.length) {
+        const it = this.q.shift(); if (performance.now() - it.t > it.wait) continue;
+        let a; try { a = new Audio(it.url); a.volume = S.voice / 100; } catch (e) { continue; }
+        this.cur = a;
+        const done = () => { if (this.cur !== a) return; this.cur = null; setTimeout(() => this._next(), 110); };
+        a.onended = done; a.onerror = done; a.play().catch(done); setTimeout(done, 9000);
+        return;
+      }
+    },
+    hold(on) { this.held = on; if (!on) this._next(); },   // paused while a cutscene with its own voice plays
+    hush() { this.q.length = 0; if (this.cur) { try { this.cur.pause(); } catch (e) {} this.cur = null; } }
   };
 
   /* ================= BOOT / PRESS START ================= */
@@ -202,7 +216,8 @@
   function load(url) {
     if (cache.has(url)) return cache.get(url).p;
     const im = new Image(); im.decoding = "async";
-    const p = new Promise(res => { im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(true)); im.onerror = () => res(false); });
+    // decode() can stall while the tab is in the background, so never wait on it for more than 1.5 s
+    const p = new Promise(res => { im.onload = () => Promise.race([im.decode ? im.decode().catch(() => {}) : null, new Promise(r => setTimeout(r, 1500))]).then(() => res(true)); im.onerror = () => res(false); });
     im.src = url; cache.set(url, { im, p }); return p;
   }
   function preload(a, b, onProgress) {
@@ -212,7 +227,8 @@
     [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
     [a, b].forEach(id => jobs.push(loadVideo("roast_" + id)));
     let done = 0; jobs.forEach(j => j.then(() => { done++; onProgress && onProgress(done / jobs.length); }));
-    return Promise.all(jobs);
+    // never let one slow file hold the match hostage: go after 20 s whatever is left
+    return Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 20000))]);
   }
   function warm(id) { for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) load(frameUrl(id, an, i)).then(ok => { if (!ok) (missing[id] = missing[id] || {})[an] = true; }); }
   const animOf = (id, an) => (missing[id] && missing[id][an]) ? animOf(id, FALLBACK[an] || "idle") : an;
@@ -234,7 +250,7 @@
 
   const G = { on: false, mode: "cpu", state: "off", paused: false, round: 0, timeLeft: ROUND_TIME, t: 0, tl: null, tlI: 0, hitstop: 0, timeScale: 1, slowT: 0,
     text: "", pos: 0, wordStart: 0, wordErr: false, wordStarted: false, combo: 0, rng: Math.random, seed: 1, ai: 0, guard: 1, blockHeld: false, errHeat: 0,
-    r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, camX: 0, streak: { f: null, n: 0 }, lastTalk: 0, gt: 0, lowTalk: [false, false], fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
+    r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, camX: 0, camY: 0, chase: null, chaseCool: 0, streak: { f: null, n: 0 }, lastTalk: 0, gt: 0, lowTalk: [false, false], fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
   const newStats = () => ({ correct: 0, incorrect: 0, words: 0, attempted: 0, active: 0, best: 0, dealt: 0, taken: 0 });
   const isAuth = () => G.mode !== "guest";
 
@@ -317,8 +333,13 @@
     const cT = clamp(mid0, G.W / 2 - camR(), G.W / 2 + camR());
     G.camX += (cT - G.camX) * Math.min(1, dt * 3.2);
     const off = G.W / 2 - G.camX;
-    el.world.style.transform = "translate3d(" + off.toFixed(1) + "px,0,0)";
-    el.bg.style.transform = "translate3d(" + (off * .6).toFixed(1) + "px,0,0)";
+    const top = Math.max(opp.y, ply.y), cyT = (G.chase || opp.air || ply.air) ? clamp(top - G.H * .22, 0, G.H * .55) : 0; // tilt up to keep airborne fighters in frame
+    G.camY += (cyT - G.camY) * Math.min(1, dt * (cyT > G.camY ? 5 : 7));
+    el.world.style.transform = "translate3d(" + off.toFixed(1) + "px," + G.camY.toFixed(1) + "px,0)";
+    el.bg.style.transform = "translate3d(" + (off * .6).toFixed(1) + "px," + G.camY.toFixed(1) + "px,0)";
+    if (G.chaseCool > 0) G.chaseCool -= dt;
+    if (G.chase && G.chase.wait != null && (G.chase.wait -= dt) <= 0) { const c = G.chase; c.wait = null; chase(c.att, c.def); }
+    if (G.chase && G.chase.wait == null && (G.chase.life = (G.chase.life || 0) + dt) > 2.6) G.chase = null; // safety
     // keep fighters from passing through each other
     const minGap = G.fs * .34;
     if (ply.x - opp.x < minGap) { const c = (ply.x + opp.x) / 2; opp.x = c - minGap / 2; ply.x = c + minGap / 2; }
@@ -326,7 +347,21 @@
   function land(f) {
     if (G.on) { spawnFx("dust_puff", f.x, G.H * .95, G.fs * .32, { rot: 0, dur: .5 }); Snd.sfx("fall", .45); }
     if (f.state === "down") { if (animOf(f.id, "down") === "down") { play(f, "down", { fps: 1, holdAt: 2 }); f.frame = 2; setFrame(f); } else { f.el.classList.add("ko"); play(f, "hit", { fps: 1, holdAt: 3 }); f.frame = 3; setFrame(f); } return; }
+    if (f.slammed) { // spiked into the ground
+      f.slammed = false; spawnFx("impact_burst_large", f.x, G.H * .9, G.fs * .8, { dur: .5 }); spawnFx("dust_puff", f.x, G.H * .95, G.fs * .6, { rot: 0, dur: .6 });
+      shake(true); flash(); Snd.sfx("ko", .7); pop("SLAM!", f.x, true, "ultdmg"); G.chase = null;
+    }
     if (f.state === "airhit") { f.state = "hit"; play(f, "hit", { fps: 10, onEnd() { if (f.state === "hit") toIdle(f); } }); }
+  }
+  // launched opponent -> attacker leaps after them -> spikes them back down (camera tilts up to follow)
+  function chase(att, def) {
+    if (!G.on || G.state !== "playing" || G.cine || !def.air || def.state !== "airhit" || def.hp <= 0) { G.chase = null; return; }
+    G.chase = { att, def, life: 0 };
+    att.pendingHit = null; att.state = "attack";
+    startAttack(att, "spike", { auth: isAuth(), chase: true });
+    att.air = true; att.vy = Math.max(def.vy * 1.12, G.H * 2.2) + G.H * .9; // leap up past them
+    att.dashTo = def.x - dir(att) * G.fs * .3; spinStart(att, "z", 360 * dir(att), .32);
+    Snd.sfx("whoosh_big", .8); pop("AIR CHASE!", att.x, false, "move");
   }
 
   /* ---------- fx ---------- */
@@ -351,7 +386,7 @@
   function roast(f) {
     const L = ROASTS[f.id]; if (!L || !G.on || G.state !== "playing") return;
     let k; do { k = Math.floor(Math.random() * L.length); } while (L.length > 1 && k === f.lastRoast); f.lastRoast = k;
-    bubble(f, L[k], 2.6); Snd.voice(f.id, "roast" + (k + 1));
+    bubble(f, L[k], 2.6); Snd.voice(f.id, "roast" + (k + 1), 1.2);
   }
   function talkCheck(att, def) {
     const now = G.gt;
@@ -494,7 +529,12 @@
     if (def.state === "attack" && !heavy && !h.final) return; // light hits don't interrupt an attack
     def.dashTo = null; def.kx = dir(att) * G.fs * m.knock * 6;
     if (h.final || h.last) { knockdown(def, att); return; }
-    if (m.lift || def.air) { def.state = "airhit"; def.air = true; def.vy = Math.max(def.vy, G.H * (m.lift || .35) * 2.6); play(def, "hit", { fps: 1, holdAt: 1 }); return; }
+    if (m.slam) { att.vy = Math.min(att.vy, G.H * .45); def.state = "airhit"; def.air = true; def.slammed = true; def.vy = -G.H * 3.6; def.kx = dir(att) * G.fs * .8; play(def, "hit", { fps: 1, holdAt: 2 }); G.hitstop = .12; flash(); return; }
+    if (m.lift || def.air) {
+      def.state = "airhit"; def.air = true; def.vy = Math.max(def.vy, G.H * (m.lift || .35) * 2.6); play(def, "hit", { fps: 1, holdAt: 1 });
+      if (m.lift >= .7 && !h.cine && !G.chase && G.chaseCool <= 0 && G.state === "playing" && def.hp > 0) { G.chaseCool = 3.5; G.chase = { att, def, wait: .14 }; }
+      return;
+    }
     def.state = "hit"; play(def, "hit", { fps: 12, onEnd() { if (def.state === "hit") toIdle(def); } });
   }
   function knockdown(def, att) {
@@ -528,6 +568,7 @@
     // the clip always plays to its natural end; we only bail out if playback genuinely stalls
     const finish = () => { if (!G.vid) return; const cb = G.vid.end; G.vid = null; v.pause(); v.onended = null; if (!o.hold) box.classList.remove("on"); if (cb) cb(); };
     G.vid.finish = finish; v.onended = finish; v.onerror = finish;
+    if (o.audio) { Snd.hush(); Snd.hold(true); G.vid.end = (cb => () => { Snd.hold(false); if (cb) cb(); })(o.onEnd); }
     box.classList.add("on"); v.play().catch(() => { v.muted = true; v.play().catch(finish); });
   }
   // slash-wipe transition: bars sweep in, `mid` runs while the screen is covered, bars sweep out
@@ -554,16 +595,20 @@
     def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
     const hasVid = VIDS.has("special_" + att.id);
     const meter = att === opp ? el.spL : el.spR;
-    // build-up: panel drops -> camera pushes in on the fighter -> swings to their full ultimate bar -> strip -> cutscene
+    // build-up: panel drops -> "ULTIMATE METER FULL!" callout -> camera pushes in on the fighter -> strip -> cutscene -> hits
     Snd.sfx("charge", .9); el.vig.classList.add("on");
-    el.root.classList.add("cine", "ultcam"); meter.classList.add("show");
+    el.root.classList.add("cine", "ultcam"); meter.classList.add("show", "burst");
+    let hpBefore = 0;
     const auth = isAuth();
     const base = finisher ? null : [5, 6, 8];
     const steps = [
+      [.75, () => { hpBefore = def.hp; ultRibbon(att, true); }],  // "ULTIMATE ATTACK" ribbon stays up while the hits land
       [1.05, () => { el.cut.classList.remove("on"); el.speed.classList.add("on"); el.cam.classList.add("zoom-s"); startAttack(att, "fly", { auth, cine: true, dmg: base ? base[0] : 0, noKo: true, speed: 1.2 }); }],
       [1.6, () => { startAttack(att, "upper", { auth, cine: true, dmg: base ? base[1] : 0, noKo: true, speed: 1.3 }); }],
       [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: finisher || def.hp <= base[2], big: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
+      [2.55, () => { const d = Math.round(hpBefore - def.hp); if (d > 0) pop("ULTIMATE −" + d + " HP", def.x, true, "ultdmg"); }],
       [2.9, () => {
+        ultRibbon(att, false);
         el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.vig.classList.remove("on"); att.el.classList.remove("aura");
         if (G.state === "playing" && auth && def.hp <= 0) { G.cine = false; endRound("ko"); return; }
         if (G.state === "playing") el.root.classList.remove("cine"); // panel slides back up...
@@ -573,16 +618,15 @@
         if (opts.done) opts.done();
       }]
     ];
-    const T = 2.35; // when the strip slams in
+    const T = 3.1; // when the "ULTIMATE MOVE" strip slams in
     const build = [
-      [.45, () => { // push in on the attacker
-        focusOn(el.cam, att.img, 1.7); el.cam.classList.add("focus"); att.el.classList.add("aura"); Snd.sfx("whoosh_big", .6); Snd.ann("special"); say(att, "finisher");
+      [.4, () => { ultCall(att); Snd.sfx("combo", .7); Snd.ann("special"); }],               // big callout: the meter fills to 100% -> FULL!
+      [2.0, () => { $("fUlt").classList.add("out"); }],
+      [2.2, () => {                                                                           // smooth push-in on the attacker
+        $("fUlt").classList.remove("on", "out");
+        focusOn(el.cam, att.img, 1.4); el.cam.classList.add("focus"); att.el.classList.add("aura"); Snd.sfx("whoosh_big", .6); say(att, "finisher");
       }],
-      [1.35, () => { // swing over to their glowing ultimate bar
-        el.cam.classList.remove("focus"); el.cam.style.transform = ""; focusOn(el.arena, meter, 2); meter.classList.add("burst"); Snd.sfx("whoosh_big", .55); Snd.sfx("combo", .7);
-      }],
-      [2.15, () => { el.arena.style.transform = ""; flash(); }], // snap back out
-      [T, () => { setMeter(att); meter.classList.remove("show", "burst"); el.root.classList.remove("ultcam"); cutin(att); Snd.sfx("whoosh_big", .7); }]
+      [T, () => { el.cam.classList.remove("focus"); el.cam.style.transform = ""; setMeter(att); meter.classList.remove("show", "burst"); el.root.classList.remove("ultcam"); cutin(att); Snd.sfx("whoosh_big", .7); }]
     ];
     const shift = (list, d) => list.map(([t, f]) => [t + d, f]);
     if (hasVid) { // 1) build-up  2) "ULTIMATE MOVE" strip  3) full-screen cutscene  4) the hits land
@@ -593,6 +637,18 @@
     } else G.seq = { t: 0, i: 0, steps: build.concat(shift(steps, T)) };
   }
 
+  function ultCall(att) {
+    const u = $("fUlt"), mine = att === ply;
+    u.style.setProperty("--accent", ACCENT[att.id]);
+    u.querySelector("img").src = THUMB(att.id);
+    u.querySelector("small").textContent = (mine ? "YOUR" : NAMES[att.id] + "'S") + " ULTIMATE METER";
+    u.querySelector(".uc-sub").textContent = mine ? "Your clean typing charged it up! Unleashing " + SPECIAL[att.id] + "!" : "Look out! " + NAMES[att.id] + " is unleashing " + SPECIAL[att.id] + "!";
+    u.classList.remove("on", "out"); void u.offsetWidth; u.classList.add("on");
+  }
+  function ultRibbon(att, on) {
+    const r = $("fUltRib"); if (on) { r.style.setProperty("--accent", ACCENT[att.id]); r.querySelector("b").textContent = SPECIAL[att.id]; }
+    r.classList.toggle("on", on);
+  }
   /* ---------- blocking ---------- */
   function blockDown() {
     if (G.state !== "playing" || G.cine || G.blockHeld) return; G.blockHeld = true;
@@ -632,10 +688,11 @@
     if (clean) {
       G.combo++; G.r.best = Math.max(G.r.best, G.combo); setCombo(true);
       ply.meter = Math.min(1, ply.meter + (G.combo >= 3 ? .034 : .02)); setMeter(ply); // ultimate must be earned with clean streaks
-      if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) say(ply, "combo"); }
+      if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) { bubble(ply, LINES[ply.id].combo, 2.2); Snd.voice(ply.id, "combo", 1.2); } }
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
     const mv = chooseMove(word, clean), mult = (1 + Math.min(G.combo, 15) * .03) * (clean ? 1 : .6);
+    if (G.chase && G.chase.att === ply) { if (isAuth()) resolveHit(ply, "jab", { mult }); else Net.send({ t: "atk", mv: "jab", mult }); return; }
     if (G.mode === "guest") { startAttack(ply, mv, { auth: false }); Net.send({ t: "atk", mv, mult }); }
     else { startAttack(ply, mv, { auth: true, mult }); if (G.mode === "host") Net.send({ t: "anim", mv }); }
   }
@@ -653,18 +710,19 @@
   addEventListener("blur", () => { if (G.on && G.mode === "cpu" && !G.paused && ["intro", "playing"].includes(G.state)) pause(); });
 
   /* ---------- rounds ---------- */
+  const f0slam = () => [opp, ply].forEach(f => { f.slammed = false; });
   function resetFighters(walkIn) {
     for (const f of [opp, ply]) {
       f.hp = 100; f.y = 0; f.vy = 0; f.kx = 0; f.air = false; f.dashTo = null; f.pendingHit = null; f.windup = 0; f.bubbleT = 0;
       f.el.classList.remove("tele", "hurt", "guard", "aura", "front", "ko", "crouch"); f.bubble.classList.remove("on"); setHp(f); setMeter(f); toIdle(f); spinStop(f);
       f.x = walkIn ? (f === opp ? G.W * .06 : G.W * .94) : G.W / 2 - dir(f) * homeGap() / 2;
     }
-    G.camX = G.W / 2; G.streak = { f: null, n: 0 }; G.lowTalk = [false, false]; G.lastTalk = G.gt - 3;
+    G.camX = G.W / 2; G.camY = 0; G.chase = null; G.chaseCool = 0; f0slam(); G.streak = { f: null, n: 0 }; G.lowTalk = [false, false]; G.lastTalk = G.gt - 3;
   }
   function phaseIntro(i, seed) {
     G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
     G.seed = seed; G.rng = mulberry(seed + i * 977); G.text = ""; G.pos = 0; G.wordStarted = false;
-    hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.cam.style.transform = el.arena.style.transform = ""; el.root.classList.remove("ultcam"); [el.spL, el.spR].forEach(m => m.classList.remove("show", "burst"));
+    hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.cam.style.transform = el.arena.style.transform = ""; el.root.classList.remove("ultcam"); $("fUlt").classList.remove("on", "out"); $("fUltRib").classList.remove("on"); [el.spL, el.spR].forEach(m => m.classList.remove("show", "burst"));
     el.round.textContent = ROUNDS[i].name; el.timer.textContent = ROUND_TIME; el.timer.classList.remove("hurry");
     el.tape.innerHTML = ""; el.ticker.classList.add("off");
     G.t = 0; G.tlI = 0;
@@ -681,9 +739,7 @@
       opp.dashTo = G.W / 2 - homeGap() / 2; ply.dashTo = G.W / 2 + homeGap() / 2;
       G.tl = [
         [0, () => { el.ncL.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
-        [.35, () => { if (!G.roasted) say(opp, "intro"); }],
         [1.9, () => { el.ncR.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
-        [2.2, () => { if (!G.roasted) say(ply, "intro"); }],
         [3.9, () => { el.ncL.classList.remove("on"); el.ncR.classList.remove("on"); el.hud.classList.remove("hide"); opp.dashTo = ply.dashTo = null; }],
         [4.3, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }],
         [5.6, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }],
@@ -745,21 +801,21 @@
     const m = matchOutcome(), M = m === "ply" ? ply : m === "opp" ? opp : null;
     if (!M) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
     const crown = () => { hideBanner(); banner("WINNER!", NAMES[M.id] + " TAKES THE MATCH " + score(m) + "–" + score(m === "ply" ? "opp" : "ply")); confetti(); flash(); Snd.sfx("combo", .8); };
-    if (W === M) return [[t, () => winPose(M)], [t + .5, crown], [t + 3.4, afterRound]];
+    if (W === M) return [[t, () => winPose(M)], [t + .4, crown], [t + 4.2, afterRound]];
     // the match loser only took the last round: no celebration for them; the real winner gets up, takes the crown and rubs it in
     return [
       [t, () => { if (W) { W.state = "idle"; toIdle(W); } if (M.state === "down" || M.el.classList.contains("ko")) rise(M); }],
       [t + .5, () => { winPose(M, true); crown(); }],
-      [t + 1.3, () => { bubble(M, PITY[M.id], 3.6); Snd.voice(M.id, "pity"); }],
-      [t + 5.2, afterRound]
+      [t + 1.3, () => { bubble(M, PITY[M.id], 4); Snd.voice(M.id, "pity", 6); }],
+      [t + 6, afterRound]
     ];
   }
   function afterRound() {
     hideBanner();
     if (G.round < 2) roundCard(); else finalCard();
   }
-  function hideCard() { el.dim.classList.remove("on"); el.card.classList.remove("on"); }
-  function showCard(h) { el.card.innerHTML = h; el.dim.classList.add("on"); el.card.classList.add("on"); }
+  function hideCard() { el.dim.classList.remove("on"); el.card.classList.remove("on", "final"); }
+  function showCard(h, cls) { el.card.innerHTML = h; el.card.classList.toggle("final", cls === "final"); el.dim.classList.add("on"); el.card.classList.add("on"); }
   function roundCard() {
     const r = G.rounds[G.rounds.length - 1], i = G.round, me = r.winner === "ply", them = r.winner === "opp";
     showCard('<div class="c-kicker">' + ROUNDS[i].name + ' COMPLETE</div>' +
@@ -777,13 +833,19 @@
     const out = matchOutcome();
     const head = out === "ply" ? ["VICTORY!", "win", pick1(["You typed them into the snow!", "Fingers of fury, dude!", "Absolutely brutal typing."])]
       : out === "opp" ? ["DEFEATED!", "lose", pick1(["Your fingers need a snow day.", "Maybe practice at recess?", "Get up. Type again."])] : ["DRAW!", "draw", "Nobody wins. Everybody's cold."];
-    showCard('<div class="c-kicker">MATCH COMPLETE</div><div class="c-head ' + head[1] + '">' + head[0] + '</div>' +
-      '<div style="font:800 clamp(.85rem,1.8vmin,1.1rem) Nunito,sans-serif;color:#5a3a20">' + head[2] + "</div>" +
+    // full-screen winner screen: the match winner's art, their name, and a clear YOU WIN / YOU LOSE
+    const MW = out === "ply" ? ply : out === "opp" ? opp : null;
+    el.card.style.setProperty("--accent", MW ? ACCENT[MW.id] : "#ffffff");
+    showCard('<div class="fw-hero">' + (MW ? '<img src="' + FULL(MW.id) + '" alt="' + NAMES[MW.id] + '"><span class="fw-crown">★ WINNER ★</span>' : '<div class="fw-draw">DRAW</div>') + "</div>" +
+      '<div class="fw-info"><div class="c-kicker">MATCH COMPLETE · ' + pw + " – " + ow + "</div>" +
+      (MW ? '<div class="fw-name">' + NAMES[MW.id] + '</div><div class="fw-wins">WINS THE MATCH!</div>' : '<div class="fw-name">NO WINNER</div>') +
+      '<div class="fw-you ' + head[1] + '">' + (out === "ply" ? "YOU WIN!" : out === "opp" ? "YOU LOSE!" : "IT'S A DRAW") + "</div>" +
+      '<div class="fw-tag">' + head[2] + "</div>" +
       '<div class="c-score"><img src="' + THUMB(ply.id) + '" class="' + (out === "opp" ? "lost" : "") + '"><span>' + pw + " – " + ow + '</span><img src="' + THUMB(opp.id) + '" class="' + (out === "ply" ? "lost" : "") + '"></div>' +
       '<div class="c-line"><span><small>WPM</small>' + wpm(sum("correct"), sum("active")) + '</span><span><small>ACC</small>' + acc(sum("correct"), sum("incorrect")) + '%</span><span><small>COMBO</small>' + Math.max(...R.map(r => r.best)) +
       '</span><span><small>WORDS</small>' + sum("words") + "</span>" + (G.oppWpm != null ? '<span><small>THEIR WPM</small>' + G.oppWpm + "</span>" : "") + "</div>" +
-      '<div class="c-btns">' + (G.mode === "cpu" ? '<button class="cbtn red" id="cRematch">REMATCH</button><button class="cbtn" id="cSelect">FIGHTERS</button>' : "") + '<button class="cbtn dark" id="cMenu">MAIN MENU</button></div>');
-    G.state = "final";
+      '<div class="c-btns">' + (G.mode === "cpu" ? '<button class="cbtn red" id="cRematch">REMATCH</button><button class="cbtn" id="cSelect">FIGHTERS</button>' : "") + '<button class="cbtn dark" id="cMenu">MAIN MENU</button></div></div>', "final");
+    G.state = "final"; if (out === "ply") confetti();
     Snd.ann(out === "ply" ? "youwin" : out === "opp" ? "youlose" : "draw"); Snd.sfx(out === "ply" ? "fanfare" : out === "opp" ? "sadtrombone" : "bell", .8);
     if ($("cRematch")) $("cRematch").onclick = () => startMatch(ply.id, opp.id, { mode: "cpu" });
     if ($("cSelect")) $("cSelect").onclick = () => { stop(); window.FBNav.toSelect(); };
@@ -825,7 +887,7 @@
       if (G.timeLeft <= 0 && isAuth() && !G.cine) { el.timer.textContent = 0; endRound("time"); }
     } else if (G.state === "card") {
       G.t -= raw; const n = Math.max(1, Math.ceil(G.t));
-      if (n !== G.lastCd && G.t <= 3) { G.lastCd = n; Snd.ann("n" + n); }
+      if (n !== G.lastCd && G.t <= 3) { G.lastCd = n; Snd.ann("n" + n, .9); }
       if (G.t <= 0 && isAuth()) { G.state = "between"; nextRound(); }
     }
   }
@@ -842,6 +904,7 @@
 
   /* ---------- match control ---------- */
   async function startMatch(pid, oid, o = {}) {
+    Snd.hush(); Snd.hold(false);
     G.on = true; G.paused = false; G.state = "loading"; G.rounds = []; G.roasted = false; G.vid = null; G.mode = o.mode || "cpu"; G.oppWpm = null; G.seed = o.seed || Math.floor(Math.random() * 1e9);
     el.root.classList.add("on"); el.root.setAttribute("aria-hidden", "false"); hideCard(); hideBanner();
     ply.id = pid; opp.id = oid;
@@ -869,7 +932,7 @@
   }
   function beginOnline() { if (!G.on) return; el.loading.classList.remove("on"); phaseIntro(0, G.seed); }
   function stop() {
-    G.on = false; G.state = "off"; G.paused = false; G.seq = null; G.cine = false;
+    G.on = false; G.state = "off"; G.paused = false; G.seq = null; G.cine = false; Snd.hush(); Snd.hold(false);
     hideCard(); hideBanner(); el.loading.classList.remove("on");
     el.root.classList.remove("on"); el.root.setAttribute("aria-hidden", "true");
     for (const f of [opp, ply]) { f.bubble.classList.remove("on"); f.el.classList.remove("tele", "hurt", "guard", "aura"); }
