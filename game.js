@@ -193,7 +193,7 @@
     ["fight_arena_background", "fight_hud_frame", "typing_panel_frame", "typing_input_frame", "round_transition_burst", "hud_combo_badge", "loading_bg"].forEach(n => jobs.push(load("./assets/ui/" + n + ".webp")));
     ["pow", "bam", "wham", "crack", "smack", "bonk", "impact_star_01", "impact_star_02", "dust_puff", "hit_spark_small", "impact_burst_large"].forEach(n => jobs.push(load(fxUrl(n))));
     [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
-    [a, b].forEach(id => { jobs.push(loadVideo("roast_" + id), loadVideo("special_" + id)); });
+    [a, b].forEach(id => jobs.push(loadVideo("roast_" + id)));
     let done = 0; jobs.forEach(j => j.then(() => { done++; onProgress && onProgress(done / jobs.length); }));
     return Promise.all(jobs);
   }
@@ -310,7 +310,7 @@
     box.querySelector(".fill").style.width = v + "%"; box.querySelector(".lag").style.width = v + "%";
     box.classList.toggle("low", v <= 50 && v > 25); box.classList.toggle("crit", v <= 25);
   }
-  function setMeter(f) { const m = f === opp ? el.spL : el.spR; m.querySelector("i").style.width = (f.meter * 100) + "%"; m.classList.toggle("full", f.meter >= 1); }
+  function setMeter(f) { const m = f === opp ? el.spL : el.spR; m.querySelector("i").style.height = (f.meter * 100) + "%"; m.classList.toggle("full", f.meter >= 1); }
   function setPips() {
     const n = who => G.rounds.filter(r => r.winner === who).length;
     [["pipsPly", "ply"], ["pipsOpp", "opp"]].forEach(([id, who]) => { const k = n(who); $(id).querySelectorAll("b").forEach((b, i) => b.classList.toggle("won", i < k)); });
@@ -468,7 +468,7 @@
     if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); }
     def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
     const hasVid = VIDS.has("special_" + att.id);
-    if (!hasVid) cutin(att); Snd.sfx("charge", .9); say(att, "finisher"); el.vig.classList.add("on");
+    cutin(att); Snd.sfx("charge", .9); Snd.ann("special"); setTimeout(() => say(att, "finisher"), 500); el.vig.classList.add("on");
     el.root.classList.add("cine"); // typing panel slides away for the cinematic
     const auth = isAuth();
     const base = finisher ? null : [5, 6, 8];
@@ -486,9 +486,11 @@
         if (opts.done) opts.done();
       }]
     ];
-    if (hasVid) {
-      G.seq = null;
-      playVideo("special_" + att.id, { kicker: "SPECIAL MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], max: 5.5, onEnd: () => { G.seq = { t: .95, steps, i: 0 }; } });
+    if (hasVid) { // 1) "ULTIMATE MOVE" strip  2) full-screen cutscene  3) the hits land
+      G.seq = { t: 0, i: 0, steps: [[1.25, () => {
+        el.cut.classList.remove("on"); G.seq = null;
+        playVideo("special_" + att.id, { kicker: "ULTIMATE MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], max: 5.5, onEnd: () => { G.seq = { t: .95, steps, i: 0 }; } });
+      }]] };
     } else G.seq = { t: 0, steps, i: 0 };
   }
 
@@ -724,6 +726,7 @@
     await preload(pid, oid, p => el.loadBar.style.width = Math.round(p * 100) + "%");
     await new Promise(r => setTimeout(r, Math.max(0, 2200 - (performance.now() - t0))));
     if (!G.on) return;
+    loadVideo("special_" + pid); loadVideo("special_" + oid); // ultimates finish downloading in the background
     layout();
     if (G.mode === "cpu") { el.loading.classList.remove("on"); phaseIntro(0, G.seed); return; }
     // online: wait for both sides to finish loading
@@ -881,6 +884,6 @@
     el.arena.addEventListener("transitionend", e => { if (e.target === el.arena && G.on) layout(); });
     hookMenus(); applySettings(); boot();
   }
-  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
+  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, f: () => ({ ply, opp }), sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

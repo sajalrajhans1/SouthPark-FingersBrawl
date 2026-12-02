@@ -408,3 +408,17 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 #roulette.done .rl-name { animation: ftxt .35s cubic-bezier(.2,1.6,.4,1); }
 .ready-side img.slam { animation: rdyslam .55s cubic-bezier(.2,1.5,.4,1); }
 @keyframes rdyslam { 0% { transform: scaleX(-1) translateX(60%) scale(1.6); opacity: 0; } 100% { transform: scaleX(-1); opacity: 1; } }
+
+/* big vertical ULTIMATE meters at the arena edges */
+.ult { position: absolute; top: 31%; height: 48%; z-index: 19; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transition: opacity .3s; }
+.ult.left { left: 1.2vw; } .ult.right { right: 1.2vw; }
+.ult b { font-weight: 400; font-size: clamp(.7rem, 1.6vmin, 1.05rem); letter-spacing: .12em; color: #fff; background: var(--ink); padding: .2em .45em .1em; border-radius: 6px; }
+.ult-bar { position: relative; flex: 1; width: clamp(28px, 3.8vmin, 46px); border: 4px solid var(--ink); border-radius: 12px; background: rgba(40,20,10,.55); overflow: hidden; box-shadow: 4px 4px 0 var(--ink); }
+.ult-bar i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--halftone), linear-gradient(0deg, #ff7a00, var(--gold)); transition: height .3s ease; }
+.ult span { font-size: clamp(.8rem, 1.8vmin, 1.2rem); letter-spacing: .08em; color: var(--gold); -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; opacity: 0; }
+.ult.full .ult-bar { box-shadow: 4px 4px 0 var(--ink), 0 0 18px 4px rgba(255,207,46,.9); animation: fpulse2 .45s ease-in-out infinite alternate; }
+.ult.full .ult-bar i { background: linear-gradient(0deg, #fff, var(--gold), #fff); background-size: 100% 200%; animation: fshineV .6s linear infinite; }
+.ult.full span { opacity: 1; animation: blinkPress .6s steps(2) infinite; }
+@keyframes fshineV { to { background-position: 0 -200%; } }
+#fight.cine .ult { opacity: 0; }
+.f-cutin .band { height: 40%; }
