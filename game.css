@@ -526,3 +526,6 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 }
 @media (prefers-reduced-motion: reduce) { .f-ult.on .uc-card, .fw-hero img, .fw-name, .fw-wins, .fw-you, .fw-crown { animation-duration: .01s !important; } }
 .f-card.final .c-line span { color: var(--ink); }
+/* fade-to-black between the last knockout and the winner screen */
+.f-fade { position: absolute; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s ease; }
+.f-fade.on { opacity: 1; }

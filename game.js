@@ -64,10 +64,6 @@
     4: { intro: "Respect my typing skills!", combo: "Hehe, I'm a typing genius!", taunt: "Hehe, sweet!", win: "I am the champion! Hehehe!", lose: "Screw you guys, I'm going home!", finisher: "Time for my ultimate move!" },
     5: { intro: "Okay dude, let's just get this over with.", combo: "Dude, I'm on fire!", taunt: "Come on, man!", win: "Dude. That was awesome.", lose: "Aw, man, this sucks.", finisher: "Alright. Finishing move!" }
   };
-  // said by the match winner when the other kid only took the last round
-  const PITY = { 1: "Mmph mmph! (I let you have that one. Felt bad for you!)", 2: "Aw, I let you win that one, 'cause I felt real bad for ya!",
-    3: "Dude, I let you have that round. I felt sorry for you.", 4: "I gave you that one because you're so pathetic. You're welcome!",
-    5: "I let you win that one, man. You kinda looked like you needed it." };
   const ROASTS = {"1": ["Mmph mmph! (Is that all you got?)", "Mmmph! (My grandma types faster!)", "Mmph mmph! (You fight like you're asleep!)", "Heh heh, mmph! (Stay down!)", "Mmph? (Typo city, huh?)"], "2": ["Oh geez, I'm sorry, but you kinda type like a turtle!", "Gee, fellas, am I actually winning this?", "Golly, you're getting beat by me! That's embarrassing!", "My dad says never kick a guy when he's down. Oops!", "Wow, you're slower than my hamster!"], "3": ["Dude, learn to use a keyboard!", "Wow, your accuracy is seriously terrible.", "Is that it? I've seen better typing from my little brother!", "Facts don't care about your typos, dude!", "You're getting schooled, and it's not even a school day!"], "4": ["Hehe, you are so weak, it's hilarious!", "Ha! Look at you! Poor, sad, slow little typer!", "Whatever! I'm awesome, you're not.", "Seriously? You call that typing? Hehehe!", "Cry about it! Go home to your mommy!"], "5": ["Dude, you're getting destroyed right now.", "Come on, man, at least try to keep up.", "Wow. That was actually kinda sad.", "Dude, maybe stick to video games.", "Your fingers are frozen, man. Just give up."]};
   const SENTENCES = [
     ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow", "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight", "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch", "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach", "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing", "the lunch lady gave me extra tater tots", "we missed the bus again so whatever", "my dad says i should stop fighting at the bus stop", "the snow plow buried my bike last night", "i can type with my eyes closed", "the school computer lab is my dojo", "recess is the best time to settle beef", "you type like a penguin in mittens", "i had chili for lunch and i am unstoppable", "that was a lucky punch and you know it", "my combo game is getting stronger", "the principal is watching from the window", "i got detention for typing too loud", "snow pants make you slower dude", "i drank three hot chocolates for this", "this fight is going on my permanent record", "i practiced on my grandmas old typewriter", "the creek froze over so we fight here", "my keyboard is sticky from cheesy poofs", "you should have stayed home today", "i will type you into next week", "the wifi at school is terrible", "we are not friends until this fight is over", "my backpack is full of snowballs", "the counselor says talk it out but i say type it out", "your fingers are frozen solid", "the town meeting is about this fight", "i learned this move from a video game", "everybody at school is betting on me", "i can hear the bus coming so hurry up", "my mom packed me a sandwich for strength", "this is for the last slice of pizza", "i never lose a typing contest", "the snow day is not a day off for me", "my little brother types faster than you", "you blinked and i landed three punches", "winter break is for training", "the gym teacher would be proud of me"],
@@ -463,6 +459,11 @@
     att.dashTo = def.x - dir(att) * G.fs * m.reach;
     if (Math.abs(att.dashTo - att.x) > G.fs * .2) ghost(att);
     if (m.jump) { att.air = true; att.vy = G.H * m.jump * 2.4; }
+    // opponent is up in the air: jump up after them so the hit visibly lands in the air
+    if (def.air && def.state === "airhit" && !def.slammed && !m.slam) {
+      const dy = def.y + Math.max(0, def.vy) * .2 - att.y; // only ever jump UP to meet them, never past them
+      if (dy > 0) { att.air = true; att.vy = Math.max(att.vy || 0, Math.sqrt(2 * G.H * 4.2 * (dy + G.fs * .1))); }
+    }
     if (m.flip) spinStart(att, "z", 360 * m.flip * dir(att), m.flipT / P[att.id].atk);
     if (m.spin) spinStart(att, "y", 360, m.spin / P[att.id].atk);
     att.el.classList.toggle("crouch", !!m.crouch);
@@ -532,7 +533,7 @@
     if (m.slam) { att.vy = Math.min(att.vy, G.H * .45); def.state = "airhit"; def.air = true; def.slammed = true; def.vy = -G.H * 3.6; def.kx = dir(att) * G.fs * .8; play(def, "hit", { fps: 1, holdAt: 2 }); G.hitstop = .12; flash(); return; }
     if (m.lift || def.air) {
       def.state = "airhit"; def.air = true; def.vy = Math.max(def.vy, G.H * (m.lift || .35) * 2.6); play(def, "hit", { fps: 1, holdAt: 1 });
-      if (m.lift >= .7 && !h.cine && !G.chase && G.chaseCool <= 0 && G.state === "playing" && def.hp > 0) { G.chaseCool = 3.5; G.chase = { att, def, wait: .14 }; }
+      if (m.lift > 0 && !h.cine && !G.chase && G.chaseCool <= 0 && G.state === "playing" && def.hp > 0) { G.chaseCool = 1.2; G.chase = { att, def, wait: .14 }; }
       return;
     }
     def.state = "hit"; play(def, "hit", { fps: 12, onEnd() { if (def.state === "hit") toIdle(def); } });
@@ -692,7 +693,7 @@
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
     const mv = chooseMove(word, clean), mult = (1 + Math.min(G.combo, 15) * .03) * (clean ? 1 : .6);
-    if (G.chase && G.chase.att === ply) { if (isAuth()) resolveHit(ply, "jab", { mult }); else Net.send({ t: "atk", mv: "jab", mult }); return; }
+    if (G.chase && G.chase.att === ply && ply.pendingHit) { if (isAuth()) resolveHit(ply, "jab", { mult }); else Net.send({ t: "atk", mv: "jab", mult }); return; }
     if (G.mode === "guest") { startAttack(ply, mv, { auth: false }); Net.send({ t: "atk", mv, mult }); }
     else { startAttack(ply, mv, { auth: true, mult }); if (G.mode === "host") Net.send({ t: "anim", mv }); }
   }
@@ -782,7 +783,6 @@
     const R = G.rounds, pw = score("ply"), ow = score("opp"), dealt = R.reduce((s, r) => s + r.dealt, 0), taken = R.reduce((s, r) => s + r.taken, 0);
     return pw > ow ? "ply" : ow > pw ? "opp" : dealt > taken ? "ply" : taken > dealt ? "opp" : "draw";
   }
-  function rise(f) { f.el.classList.remove("ko"); f.air = false; f.y = 0; f.vy = 0; f.kx = 0; toIdle(f); }
   function confetti() {
     const box = document.createElement("div"); box.className = "confetti";
     const cols = ["#ffcf2e", "#e0241b", "#2e9e4f", "#3a7bd5", "#ffffff", "#ff7a00"];
@@ -802,17 +802,18 @@
     if (!M) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
     const crown = () => { hideBanner(); banner("WINNER!", NAMES[M.id] + " TAKES THE MATCH " + score(m) + "–" + score(m === "ply" ? "opp" : "ply")); confetti(); flash(); Snd.sfx("combo", .8); };
     if (W === M) return [[t, () => winPose(M)], [t + .4, crown], [t + 4.2, afterRound]];
-    // the match loser only took the last round: no celebration for them; the real winner gets up, takes the crown and rubs it in
-    return [
-      [t, () => { if (W) { W.state = "idle"; toIdle(W); } if (M.state === "down" || M.el.classList.contains("ko")) rise(M); }],
-      [t + .5, () => { winPose(M, true); crown(); }],
-      [t + 1.3, () => { bubble(M, PITY[M.id], 4); Snd.voice(M.id, "pity", 6); }],
-      [t + 6, afterRound]
-    ];
+    // the match winner lost this last round: they stay down on the ground, nobody celebrates, straight into the winner screen
+    return [[t + 1.2, afterRound]];
   }
   function afterRound() {
     hideBanner();
-    if (G.round < 2) roundCard(); else finalCard();
+    if (G.round < 2) roundCard(); else fadeTo(finalCard);
+  }
+  // fade to black, swap in the next screen, fade back out
+  function fadeTo(fn) {
+    const d = document.createElement("div"); d.className = "f-fade"; el.root.appendChild(d);
+    void d.offsetWidth; d.classList.add("on");
+    setTimeout(() => { fn(); d.classList.remove("on"); setTimeout(() => d.remove(), 800); }, 850);
   }
   function hideCard() { el.dim.classList.remove("on"); el.card.classList.remove("on", "final"); }
   function showCard(h, cls) { el.card.innerHTML = h; el.card.classList.toggle("final", cls === "final"); el.dim.classList.add("on"); el.card.classList.add("on"); }
@@ -823,7 +824,7 @@
       '<div class="c-score"><img src="' + THUMB(ply.id) + '" class="' + (them ? "lost" : "") + '"><span>' + score("ply") + " – " + score("opp") + '</span><img src="' + THUMB(opp.id) + '" class="' + (me ? "lost" : "") + '"></div>' +
       '<div class="c-line"><span><small>WPM</small>' + wpm(r.correct, r.active) + '</span><span><small>ACC</small>' + acc(r.correct, r.incorrect) + '%</span><span><small>COMBO</small>' + r.best + "</span></div>" +
       '<div class="c-next"><div class="nx"><small>NEXT UP · ' + ROUNDS[i + 1].name + "</small><b>" + ROUNDS[i + 1].diff + "</b></div></div>");
-    G.state = "card"; G.t = 5; G.lastCd = 6; Snd.ann("nextround");
+    G.state = "card"; G.t = 5; G.lastCd = 6;
     if (G.mode === "guest") Net.send({ t: "stats", r });
   }
   const score = who => G.rounds.filter(r => r.winner === who).length;
@@ -1056,7 +1057,6 @@
     nm.textContent = ""; box.classList.remove("done"); box.classList.add("on");
     const cards = [...strip.children]; let i = 0, delay = 70, steps = 0;
     const target = ids.indexOf(oppId), total = 14 + ((target - 14 % ids.length) + ids.length) % ids.length;
-    Snd.ann("choose");
     const step = () => {
       cards.forEach((c, k) => c.classList.toggle("hi", k === i % ids.length));
       Snd.sfx("hover", .7, 1 + steps * .02);
