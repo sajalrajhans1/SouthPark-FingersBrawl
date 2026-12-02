@@ -158,7 +158,7 @@
     const set = $("settings");
     if (set) {
       set.querySelector(".panel").innerHTML = '<h2 id="setTitle">SETTINGS</h2>' +
-        rng("MUSIC", "music") + rng("SOUND EFFECTS", "sfx") + rng("VOICES", "voice") +
+        rng("MUSIC", "music") + rng("SOUND EFFECTS", "sfx") +
         seg("CPU DIFFICULTY", "diff", [["easy", "EASY"], ["normal", "NORMAL"], ["hard", "HARD"]]) +
         seg("HIT EFFECTS", "fx", [["low", "LOW"], ["normal", "NORMAL"]]) +
         seg("SCREEN SHAKE", "shake", [[true, "ON"], [false, "OFF"]]) +
