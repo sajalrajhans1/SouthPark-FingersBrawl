@@ -23,7 +23,7 @@
   const FALLBACK = { upper: "heavy", fly: "kick", down: "hit", win: "idle" };
   const ROUNDS = [
     { name: "ROUND 1", sub: "WARM UP", diff: "lowercase sentences", ann: "round1" },
-    { name: "ROUND 2", sub: "GET SERIOUS", diff: "Capitalized Sentences", ann: "round2" },
+    { name: "ROUND 2", sub: "GET SERIOUS", diff: "Capital letters", ann: "round2" },
     { name: "ROUND 3", sub: "FINAL ROUND", diff: "Caps + Punctuation!", ann: "round3" }
   ];
   const ROUND_TIME = 30;
@@ -37,11 +37,11 @@
   };
   // reach = centre distance at contact (× fighter size); knock = push (× size); lift = pop-up (× arena height)
   const MOVES = {
-    jab:   { anim: "jab",   fps: 17, imp: 2, dmg: 4.5, reach: .60, knock: .18, lift: 0,   tier: 0, sfx: "light", swing: "whoosh" },
-    kick:  { anim: "kick",  fps: 13, imp: 3, dmg: 6.5, reach: .68, knock: .35, lift: 0,   tier: 1, sfx: "kick",  swing: "whoosh" },
-    heavy: { anim: "heavy", fps: 12, imp: 3, dmg: 9,   reach: .60, knock: .70, lift: 0,   tier: 2, sfx: "heavy", swing: "whoosh_big" },
-    upper: { anim: "upper", fps: 12, imp: 2, dmg: 8,   reach: .50, knock: .15, lift: 1.0, tier: 2, sfx: "heavy", swing: "whoosh_big" },
-    fly:   { anim: "fly",   fps: 11, imp: 2, dmg: 8.5, reach: .70, knock: .60, lift: .35, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .55 }
+    jab:   { anim: "jab",   fps: 17, imp: 2, dmg: 3.4, reach: .60, knock: .18, lift: 0,   tier: 0, sfx: "light", swing: "whoosh" },
+    kick:  { anim: "kick",  fps: 13, imp: 3, dmg: 4.9, reach: .68, knock: .35, lift: 0,   tier: 1, sfx: "kick",  swing: "whoosh" },
+    heavy: { anim: "heavy", fps: 12, imp: 3, dmg: 6.8, reach: .60, knock: .70, lift: 0,   tier: 2, sfx: "heavy", swing: "whoosh_big" },
+    upper: { anim: "upper", fps: 12, imp: 2, dmg: 6.2, reach: .50, knock: .15, lift: 1.0, tier: 2, sfx: "heavy", swing: "whoosh_big" },
+    fly:   { anim: "fly",   fps: 11, imp: 2, dmg: 6.4, reach: .70, knock: .60, lift: .35, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .55 }
   };
   const WORDS_FX = ["pow", "bam", "wham", "crack", "smack", "bonk"];
   const LINES = {
@@ -57,10 +57,7 @@
      "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch",
      "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach",
      "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing"],
-    ["The Bus Stop Is My Arena", "Cartman Ate All The Cheesy Poofs Again", "Kenny Never Takes Off His Parka", "Kyle Practiced Typing All Winter",
-     "Stan Just Wants To Go Home", "Butters Is Grounded Again", "Welcome To The FingersBrawl Championship", "My Keyboard Is A WEAPON",
-     "Snow Day Means Fight Day", "Recess Is Over So Type FASTER", "The Mountain Town Is Watching", "Never Bring Mittens To A Keyboard Fight",
-     "This Combo Is Totally LEGAL", "Hot Cocoa Fuels My Fingers", "Colorado Has The Best Snowball Fights", "Respect The Caps Lock", "Your Fingers Are Too Slow"],
+    ["Kenny never takes off his orange parka", "Cartman ate all the Cheesy Poofs again", "Kyle practiced typing all winter long", "Stan just wants to go home before dinner", "Butters is grounded for the whole weekend", "Welcome to the FingersBrawl championship", "The bus stop is the best arena in Colorado", "Mr Garrison said no fighting at recess", "Snow day means Kenny and Stan fight all day", "Cartman thinks his keyboard is a weapon", "Kyle says accuracy beats speed every time", "Butters brought cookies to the fight", "The whole town of South Park is watching", "My mom says I type faster than Stan", "Never bring mittens to a keyboard fight", "Hot cocoa from Tweek Bros keeps me warm", "Kenny types fast but nobody knows how", "This fight is bigger than the Super Bowl"],
     ["Oh no, the bus is leaving!", "Wait, who ate my Cheesy Poofs?", "Kenny, put the parka down!", "Hey! That's not fair, dude.", "Ready? Set. Type!",
      "Is that your best combo?", "Snow day! No school, just fighting.", "Mom, I'm busy. Winning!", "Dude, your typing is weak.", "Seriously? Again?",
      "That's it, I'm going home!", "Okay, okay... one more round.", "Butters, stop apologizing!", "Whatever, I do what I want!",
@@ -78,6 +75,15 @@
   function applySettings() { document.body.classList.toggle("noshake", !S.shake); Snd.setVolumes(); }
 
   /* ================= AUDIO ================= */
+  const VIDS = new Set(/*VID_LIST*/["roast_1", "roast_2", "roast_3", "roast_4", "roast_5", "special_1", "special_2", "special_3", "special_4", "special_5"]);
+  const ROAST_TXT = { 1: "Mmph mmph! (Translation: you type like a snail!)", 2: "Gee fellas, I don't wanna be mean, but you type like my grandma!",
+    3: "Dude, you type with two fingers. Seriously?", 4: "Your typing is weak! Respect my keyboard skills!", 5: "Dude, you type slower than the school bus." };
+  const vidBlob = {};
+  function loadVideo(name) {
+    if (!VIDS.has(name)) return Promise.resolve();
+    if (vidBlob[name]) return Promise.resolve();
+    return fetch("./assets/video/" + name + ".mp4").then(r => r.ok ? r.blob() : null).then(b => { if (b) vidBlob[name] = URL.createObjectURL(b); }).catch(() => {});
+  }
   const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_taunt", "vo_5_win"]);
   const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare", "sadtrombone"];
   const Snd = {
@@ -125,6 +131,7 @@
       if (!el.classList.contains("ready")) return;
       if (e && e.type === "keydown") e.preventDefault();
       Snd.unlock(); el.classList.add("gone"); setTimeout(() => el.remove(), 600);
+      setTimeout(() => ["./vs-bg.webp", ...[1, 2, 3, 4, 5].flatMap(n => [FULL(n), "./" + n + "_1.webp", "./" + n + "_2.webp"])].forEach(u => { const i = new Image(); i.src = u; }), 300);
       removeEventListener("keydown", go, true); removeEventListener("pointerdown", go, true);
       setTimeout(() => { Snd.playMusic("music_menu"); Snd.ann("welcome"); }, 120);
       // deep link: ?join=CODE
@@ -193,6 +200,7 @@
     ["fight_arena_background", "fight_hud_frame", "typing_panel_frame", "typing_input_frame", "round_transition_burst", "hud_combo_badge", "loading_bg"].forEach(n => jobs.push(load("./assets/ui/" + n + ".webp")));
     ["pow", "bam", "wham", "crack", "smack", "bonk", "impact_star_01", "impact_star_02", "dust_puff", "hit_spark_small", "impact_burst_large"].forEach(n => jobs.push(load(fxUrl(n))));
     [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
+    [a, b].forEach(id => { jobs.push(loadVideo("roast_" + id), loadVideo("special_" + id)); });
     let done = 0; jobs.forEach(j => j.then(() => { done++; onProgress && onProgress(done / jobs.length); }));
     return Promise.all(jobs);
   }
@@ -244,7 +252,8 @@
   /* ---------- layout & motion ---------- */
   function layout() {
     const r = el.arena.getBoundingClientRect(); G.W = r.width; G.H = r.height;
-    G.fs = Math.round(Math.min(r.height * .72, r.width * (r.width < 700 ? .46 : .33)));
+    const baseH = el.root.getBoundingClientRect().height * (innerWidth <= 760 ? .64 : .69); // fighter size stays the same in full-screen moments
+    G.fs = Math.round(Math.min(baseH * .72, r.width * (r.width < 700 ? .46 : .33)));
     [opp, ply].forEach(f => f.el.style.setProperty("--fs", G.fs + "px"));
   }
   addEventListener("resize", () => { if (G.on) layout(); });
@@ -326,7 +335,7 @@
     const pool = SENTENCES[G.round]; if (!G.bag || !G.bag.length) { G.bag = pool.map((s, i) => i); for (let i = G.bag.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)); [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]]; } }
     return pool[G.bag.pop()];
   }
-  function refill() { while (G.text.length - G.pos < 90) G.text += (G.text ? "   " : "") + nextSentence(); }
+  function refill() { while (G.text.length - G.pos < 90) G.text += (G.text ? " " : "") + nextSentence(); }
   function renderTape() {
     const a = Math.max(0, G.pos - 30), b = Math.min(G.text.length, G.pos + 70); let h = "";
     for (let i = a; i < b; i++) {
@@ -373,11 +382,11 @@
     let blocked = false;
     if (!o.cine) {
       if (def === ply) blocked = ply.state === "block";
-      else if (G.mode === "cpu") blocked = def.state === "idle" && Math.random() < P[def.id].block * (G.combo >= 5 ? .25 : 1) * aiDiff().block;
+      else if (G.mode === "cpu") blocked = def.state === "idle" && Math.random() < 1.6 * P[def.id].block * (G.combo >= 5 ? .3 : 1) * aiDiff().block;
       else blocked = G.remoteBlock && def.state !== "attack";
     }
     let dmg = m.dmg * (o.mult || 1);
-    if (att === opp && G.mode === "cpu") dmg *= P[opp.id].dmg * [1, 1.1, 1.2][G.round] * aiDiff().dmg;
+    if (att === opp && G.mode === "cpu") dmg *= 1.75 * P[opp.id].dmg * [1, 1.12, 1.25][G.round] * aiDiff().dmg; // CPU hits are tuned to be a real threat
     if (blocked) dmg *= .2;
     if (o.dmg != null) dmg = o.dmg;
     dmg = Math.round(dmg * 10) / 10;
@@ -392,6 +401,7 @@
     const [x, y] = contact(def);
     def.hp = Math.max(0, def.hp - h.dmg); setHp(def);
     if (G.r) { if (att === ply) G.r.dealt += h.dmg; else G.r.taken += h.dmg; }
+    if (att === opp && !h.blocked && !h.cine) { opp.meter = Math.min(1, opp.meter + .08); setMeter(opp); }
     if (h.blocked) {
       Snd.sfx("block", .7); spawnFx("hit_spark_small", x, y, G.fs * .26);
       def.kx = dir(att) * G.fs * 1.2;
@@ -406,7 +416,8 @@
     def.el.classList.add("hurt"); setTimeout(() => def.el.classList.remove("hurt"), 90);
     if (heavy) { G.hitstop = .075 * P[att.id].weight; shake(true); } else if (m.tier === 1) shake(false);
     // reaction
-    if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); G.ai = rand(...P[def.id].ai) * aiScale(); }
+    if (def.state === "windup" && (heavy || h.final)) { def.windup = 0; def.el.classList.remove("tele"); G.ai = rand(...P[def.id].ai) * aiScale(); }
+    if (def.state === "windup") { def.el.classList.add("hurt"); setTimeout(() => def.el.classList.remove("hurt"), 90); return; } // light hits don't stop a wind-up
     if (def.pendingHit) { const p = def.pendingHit; def.pendingHit = null; p(); }
     if (def.state === "attack" && !heavy && !h.final) return; // light hits don't interrupt an attack
     def.dashTo = null; def.kx = dir(att) * G.fs * m.knock * 6;
@@ -422,7 +433,7 @@
   function slowmo(t) { G.slowT = t; G.timeScale = .3; }
 
   /* ---------- AI (cpu mode) ---------- */
-  const aiScale = () => [1, .9, .82][G.round] * aiDiff().speed;
+  const aiScale = () => .74 * [1, .9, .8][G.round] * aiDiff().speed;
   const aiDiff = () => ({ easy: { speed: 1.35, dmg: .8, block: .6 }, normal: { speed: 1, dmg: 1, block: 1 }, hard: { speed: .75, dmg: 1.15, block: 1.4 } })[S.diff] || { speed: 1, dmg: 1, block: 1 };
   function aiPickMove() { const mix = P[opp.id].mix; let tot = 0; for (const k in mix) tot += mix[k]; let r = Math.random() * tot; for (const k in mix) { r -= mix[k]; if (r <= 0) return k; } return "jab"; }
   function aiStart(fast) {
@@ -433,6 +444,18 @@
   }
   function aiRelease() { const mv = opp.move; opp.el.classList.remove("tele"); startAttack(opp, mv, { auth: true }); G.ai = rand(...P[opp.id].ai) * aiScale(); }
 
+  /* ---------- cinematic video overlay ---------- */
+  function playVideo(name, o = {}) {
+    const box = $("fVideo"), v = $("fVid");
+    $("vCap").innerHTML = (o.kicker ? "<small>" + o.kicker + "</small>" : "") + "<b>" + (o.title || "") + "</b>" + (o.line ? "<i>" + o.line + "</i>" : "");
+    box.style.setProperty("--accent", o.accent || "#e0241b");
+    v.muted = !o.audio; v.volume = S.voice / 100; v.currentTime = 0;
+    v.src = vidBlob[name] || ("./assets/video/" + name + ".mp4");
+    G.vid = { end: o.onEnd, maxT: o.max || 7 };
+    const finish = () => { if (!G.vid) return; const cb = G.vid.end; G.vid = null; v.pause(); v.onended = null; box.classList.remove("on"); if (cb) cb(); };
+    G.vid.finish = finish; v.onended = finish; v.onerror = finish;
+    box.classList.add("on"); v.play().catch(() => { v.muted = true; v.play().catch(finish); });
+  }
   /* ---------- specials & finishers ---------- */
   function cutin(f) {
     el.cut.classList.toggle("right", f === ply); el.cut.style.setProperty("--accent", ACCENT[f.id]);
@@ -447,14 +470,15 @@
     if (att.pendingHit) att.pendingHit = null;
     if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); }
     def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
-    cutin(att); Snd.sfx("charge", .9); say(att, "finisher"); el.vig.classList.add("on");
+    const hasVid = VIDS.has("special_" + att.id);
+    if (!hasVid) cutin(att); Snd.sfx("charge", .9); say(att, "finisher"); el.vig.classList.add("on");
     el.root.classList.add("cine"); // typing panel slides away for the cinematic
     const auth = isAuth();
-    const base = finisher ? null : [7, 8, 11];
+    const base = finisher ? null : [5, 6, 8];
     const steps = [
       [1.05, () => { el.cut.classList.remove("on"); el.speed.classList.add("on"); el.cam.classList.add("zoom-s"); startAttack(att, "fly", { auth, cine: true, dmg: base ? base[0] : 0, noKo: true, speed: 1.2 }); }],
       [1.6, () => { startAttack(att, "upper", { auth, cine: true, dmg: base ? base[1] : 0, noKo: true, speed: 1.3 }); }],
-      [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: finisher, big: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
+      [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: finisher || def.hp <= base[2], big: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
       [2.9, () => {
         el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s"); el.vig.classList.remove("on"); att.el.classList.remove("aura");
         if (G.state === "playing" && auth && def.hp <= 0) { G.cine = false; endRound("ko"); return; }
@@ -465,7 +489,10 @@
         if (opts.done) opts.done();
       }]
     ];
-    G.seq = { t: 0, steps, i: 0 };
+    if (hasVid) {
+      G.seq = null;
+      playVideo("special_" + att.id, { kicker: "SPECIAL MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], max: 5.5, onEnd: () => { G.seq = { t: .95, steps, i: 0 }; } });
+    } else G.seq = { t: 0, steps, i: 0 };
   }
 
   /* ---------- blocking ---------- */
@@ -496,7 +523,7 @@
       if (G.combo > 0) { G.combo = 0; setCombo(true); }
       if (G.mode === "cpu") {
         G.errHeat += 1;
-        if (G.errHeat >= 3.2 && opp.state === "idle") { G.errHeat = 0; pop("SLOPPY!", ply.x, true); el.label.classList.remove("warn"); void el.label.offsetWidth; el.label.classList.add("warn"); aiStart(true); }
+        if (G.errHeat >= 2.4 && opp.state === "idle") { G.errHeat = 0; pop("SLOPPY!", ply.x, true); el.label.classList.remove("warn"); void el.label.offsetWidth; el.label.classList.add("warn"); aiStart(true); }
       }
     }
     updStats();
@@ -506,7 +533,7 @@
     const clean = !G.wordErr; G.r.words++;
     if (clean) {
       G.combo++; G.r.best = Math.max(G.r.best, G.combo); setCombo(true);
-      ply.meter = Math.min(1, ply.meter + .085); setMeter(ply);
+      ply.meter = Math.min(1, ply.meter + .06); setMeter(ply);
       if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) say(ply, "combo"); }
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
@@ -516,6 +543,7 @@
   }
   function onKey(e) {
     if (!G.on) return;
+    if (G.vid) { if (["Enter", " ", "Escape"].includes(e.key)) { e.preventDefault(); G.vid.finish(); } else e.preventDefault(); return; }
     if (e.key === "Escape") { e.preventDefault(); if (G.paused) resume(); else if (["intro", "intro0", "playing", "ending"].includes(G.state)) pause(); return; }
     if (G.paused) return;
     if (e.key === "ArrowDown") { e.preventDefault(); blockDown(); return; }
@@ -537,12 +565,19 @@
   function phaseIntro(i, seed) {
     G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
     G.seed = seed; G.rng = mulberry(seed + i * 977); G.text = ""; G.pos = 0; G.wordStarted = false;
-    el.root.classList.remove("cine"); hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s");
+    hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s");
     el.round.textContent = ROUNDS[i].name; el.timer.textContent = ROUND_TIME; el.timer.classList.remove("hurry");
     el.tape.innerHTML = ""; el.ticker.classList.add("off");
     G.t = 0; G.tlI = 0;
+    if (i === 0 && !G.roasted && VIDS.has("roast_" + opp.id) && VIDS.has("roast_" + ply.id)) {
+      G.roasted = true; G.state = "intro0"; el.hud.classList.add("hide"); el.root.classList.add("cine"); G.tl = []; 
+      playVideo("roast_" + opp.id, { kicker: "PRE-FIGHT TRASH TALK", title: NAMES[opp.id], line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, max: 7,
+        onEnd: () => playVideo("roast_" + ply.id, { kicker: "YOUR COMEBACK", title: NAMES[ply.id], line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, max: 7,
+          onEnd: () => phaseIntro(0, seed) }) });
+      return;
+    }
     if (i === 0) {
-      G.state = "intro0"; el.hud.classList.add("hide"); el.panel.classList.add("hide");
+      G.state = "intro0"; el.hud.classList.add("hide"); el.root.classList.add("cine");
       // Tekken-style walk-in with name cards and voice intros
       opp.dashTo = G.W / 2 - homeGap() / 2; ply.dashTo = G.W / 2 + homeGap() / 2;
       G.tl = [
@@ -550,7 +585,7 @@
         [.35, () => say(opp, "intro")],
         [1.9, () => { el.ncR.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
         [2.2, () => say(ply, "intro")],
-        [3.9, () => { el.ncL.classList.remove("on"); el.ncR.classList.remove("on"); el.hud.classList.remove("hide"); el.panel.classList.remove("hide"); opp.dashTo = ply.dashTo = null; }],
+        [3.9, () => { el.ncL.classList.remove("on"); el.ncR.classList.remove("on"); el.hud.classList.remove("hide"); opp.dashTo = ply.dashTo = null; }],
         [4.3, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }],
         [5.6, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }],
         [6.2, beginPlay]
@@ -561,7 +596,7 @@
     }
   }
   function beginPlay() {
-    hideBanner(); G.state = "playing"; G.ai = rand(...P[opp.id].ai) * aiScale() * .7;
+    hideBanner(); G.state = "playing"; G.ai = rand(...P[opp.id].ai) * aiScale() * .7; el.root.classList.remove("cine");
     el.ticker.classList.remove("off"); refill(); renderTape(); updStats();
     if (G.mode === "host") Net.send({ t: "go" });
   }
@@ -576,6 +611,7 @@
     if (G.mode === "host") Net.send({ t: "end", reason, winner: winner === "ply" ? "H" : winner === "opp" ? "G" : "D", hpH: ply.hp, hpG: opp.hp });
     const W = winner === "ply" ? ply : winner === "opp" ? opp : null;
     if (reason === "ko") {
+      const L = W ? other(W) : null; if (L && L.state !== "down") knockdown(L, W);
       G.tl = [[.7, () => { banner("K.O.!", null, true); Snd.ann("ko"); }], [2.4, () => { if (W) { winPose(W); } }], [4.2, afterRound]];
     } else {
       Snd.sfx("bell", .8);
@@ -632,6 +668,7 @@
   }
   function tick(raw) {
     if (!G.on || G.paused) return;
+    if (G.vid) { G.vid.maxT -= raw; if (G.vid.maxT <= 0) G.vid.finish(); return; }
     if (G.hitstop > 0) { G.hitstop -= raw; return; }
     if (G.slowT > 0) { G.slowT -= raw; if (G.slowT <= 0) G.timeScale = 1; }
     const dt = raw * G.timeScale;
@@ -647,7 +684,7 @@
       if (G.blockHeld && ply.state === "idle" && G.guard > .15) { ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); }
       G.errHeat = Math.max(0, G.errHeat - raw * .55);
       if (G.mode === "cpu" && !G.cine) {
-        opp.meter = Math.min(1, opp.meter + raw * .012); setMeter(opp);
+        opp.meter = Math.min(1, opp.meter + raw * .02); setMeter(opp);
         if (opp.state === "idle" && !opp.air) { G.ai -= raw; if (G.ai <= 0) aiStart(); }
         else if (opp.state === "windup") { opp.windup -= raw; if (opp.windup <= 0) aiRelease(); }
       }
@@ -673,7 +710,7 @@
 
   /* ---------- match control ---------- */
   async function startMatch(pid, oid, o = {}) {
-    G.on = true; G.paused = false; G.state = "loading"; G.rounds = []; G.mode = o.mode || "cpu"; G.oppWpm = null; G.seed = o.seed || Math.floor(Math.random() * 1e9);
+    G.on = true; G.paused = false; G.state = "loading"; G.rounds = []; G.roasted = false; G.vid = null; G.mode = o.mode || "cpu"; G.oppWpm = null; G.seed = o.seed || Math.floor(Math.random() * 1e9);
     el.root.classList.add("on"); el.root.setAttribute("aria-hidden", "false"); hideCard(); hideBanner();
     ply.id = pid; opp.id = oid;
     $("nmPly").textContent = (G.mode === "cpu" ? "YOU · " : "YOU · ") + NAMES[pid]; $("nmOpp").textContent = (G.mode === "cpu" ? "" : "RIVAL · ") + NAMES[oid];
@@ -820,6 +857,7 @@
     const kbd = $("fKbd");
     el.panel.addEventListener("pointerdown", () => { if (G.on) kbd.focus(); });
     kbd.addEventListener("input", () => { const v = kbd.value; kbd.value = ""; for (const ch of v) typeChar(ch); });
+    el.arena.addEventListener("transitionend", e => { if (e.target === el.arena && G.on) layout(); });
     hookMenus(); applySettings(); boot();
   }
   window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };

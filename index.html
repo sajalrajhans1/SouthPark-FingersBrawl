@@ -667,7 +667,24 @@
     <div class="modal" id="about" aria-hidden="true">
       <div class="panel" role="dialog" aria-labelledby="aboutTitle">
         <h2 id="aboutTitle">SOUTH PARK FINGERSBRAWL</h2>
-        <p>A cartoon typing-fighting game where your typing speed and accuracy determine your attacks.</p>
+        <div class="about">
+          <p class="lead">A snowy-town brawler where your <b>keyboard is your fist</b>. Every word you type is a punch, a kick or an uppercut, and the faster and cleaner you type, the harder you hit.</p>
+          <h3>HOW TO PLAY</h3>
+          <ul>
+            <li><b>Type the sentence</b> in the box. Each finished word attacks. Long words hit hardest.</li>
+            <li><b>Stay accurate</b> to build combos and fill your <b>SPECIAL</b> meter, then unleash your signature move.</li>
+            <li><b>Hold ↓ to block</b> when your opponent glows red. Too many typos and they punish you.</li>
+            <li><b>3 rounds, 30 seconds each:</b> lowercase, then Capitals, then Capitals + punctuation.</li>
+            <li><b>Win on the clock</b> and your fighter finishes the round with a special move.</li>
+          </ul>
+          <h3>MODES</h3>
+          <ul>
+            <li><b>Single player:</b> pick Kenny, Butters, Kyle, Cartman or Stan and face a random rival.</li>
+            <li><b>Online:</b> create a party, send your friend the 5-letter code, and settle it at the bus stop.</li>
+          </ul>
+          <p class="small">Art, music, voices and videos made with SkyCastle Studio. Game built with VibeFlow. A fan-made game, not affiliated with South Park.</p>
+          <a class="cbtn red kofi" href="https://ko-fi.com/sajalrajhans" target="_blank" rel="noopener">☕ DONATE TO THE DEVELOPER</a>
+        </div>
         <button class="back" data-close="about">BACK</button>
       </div>
     </div>
@@ -703,6 +720,7 @@
       <div class="namecard left" id="ncL"></div>
       <div class="namecard right" id="ncR"></div>
       <div class="f-cutin" id="fCutin"><div class="band"><img id="cutImg" alt="" /><div class="cut-txt"><small>SPECIAL MOVE</small><b id="cutName"></b></div></div></div>
+      <div class="f-video" id="fVideo"><video id="fVid" playsinline preload="auto"></video><div class="vcap" id="vCap"></div><div class="vskip">ENTER TO SKIP</div></div>
       <div class="f-banner" id="fBanner"><div class="burst"></div><div class="txt"><span class="big" id="bnBig"></span><span class="sub" id="bnSub"></span></div></div>
     </div>
     <div class="f-panel" id="fPanel">
