@@ -1,0 +1,820 @@
+/* ============================================================
+   FingersBrawl — game.js
+   Settings · Audio · Boot · Select/Settings/Lobby UI · Fight engine · Online multiplayer
+   One requestAnimationFrame loop drives every timer, animation and countdown.
+   ============================================================ */
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick1 = arr => arr[Math.floor(Math.random() * arr.length)];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ================= DATA ================= */
+  const NAMES = { 1: "KENNY", 2: "BUTTERS", 3: "KYLE", 4: "CARTMAN", 5: "STAN" };
+  const FULLNAMES = { 1: "KENNY MCCORMICK", 2: "BUTTERS STOTCH", 3: "KYLE BROFLOVSKI", 4: "ERIC CARTMAN", 5: "STAN MARSH" };
+  const STYLE = { 1: "SPEED DEMON", 2: "LUCKY CHAOS", 3: "PRECISION FIGHTER", 4: "HEAVY HITTER", 5: "BALANCED FIGHTER" };
+  const ACCENT = { 1: "#e67a22", 2: "#e6c200", 3: "#2fa35a", 4: "#d62828", 5: "#2d6fbf" };
+  const SPECIAL = { 1: "PARKA PUMMEL", 2: "PROFESSOR CHAOS CHOP", 3: "JERSEY FURY RUSH", 4: "CHEESY POOF CRUSHER", 5: "BUS STOP BEATDOWN" };
+  const STATS = { 1: [5, 2, 3, 4], 2: [3, 2, 2, 3], 3: [4, 3, 4, 5], 4: [2, 5, 4, 2], 5: [4, 4, 3, 3] }; // speed, power, defense, combo
+  const THUMB = id => "./thumb" + id + ".webp";
+  const FULL = id => "./full" + id + ".webp";
+  const FRAMES = { idle: 4, jab: 4, heavy: 6, kick: 6, hit: 4, block: 4, upper: 4, fly: 4, down: 3, win: 2 };
+  const FALLBACK = { upper: "heavy", fly: "kick", down: "hit", win: "idle" };
+  const ROUNDS = [
+    { name: "ROUND 1", sub: "WARM UP", diff: "lowercase sentences", ann: "round1" },
+    { name: "ROUND 2", sub: "GET SERIOUS", diff: "Capitalized Sentences", ann: "round2" },
+    { name: "ROUND 3", sub: "FINAL ROUND", diff: "Caps + Punctuation!", ann: "round3" }
+  ];
+  const ROUND_TIME = 30;
+  // personality: idle fps, attack speed, AI interval, AI dmg, AI block, hit weight, AI move mix
+  const P = {
+    1: { idle: 7, atk: 1.05, ai: [2.5, 3.9], dmg: 1.0, block: .12, weight: 1.0, mix: { jab: 4, kick: 3, heavy: 1, upper: 1, fly: 2 } },
+    2: { idle: 9, atk: .95, ai: [2.9, 4.5], dmg: .85, block: .07, weight: .9, mix: { jab: 4, kick: 3, heavy: 1, upper: 1, fly: 1 } },
+    3: { idle: 8, atk: 1.2, ai: [2.3, 3.5], dmg: 1.0, block: .18, weight: 1.0, mix: { jab: 4, kick: 2, heavy: 1, upper: 2, fly: 1 } },
+    4: { idle: 6, atk: .85, ai: [3.0, 4.6], dmg: 1.35, block: .10, weight: 1.6, mix: { jab: 2, kick: 2, heavy: 3, upper: 2, fly: 0 } },
+    5: { idle: 8, atk: 1.1, ai: [2.4, 3.7], dmg: 1.05, block: .14, weight: 1.1, mix: { jab: 3, kick: 3, heavy: 2, upper: 1, fly: 2 } }
+  };
+  // reach = centre distance at contact (× fighter size); knock = push (× size); lift = pop-up (× arena height)
+  const MOVES = {
+    jab:   { anim: "jab",   fps: 17, imp: 2, dmg: 4.5, reach: .60, knock: .18, lift: 0,   tier: 0, sfx: "light", swing: "whoosh" },
+    kick:  { anim: "kick",  fps: 13, imp: 3, dmg: 6.5, reach: .68, knock: .35, lift: 0,   tier: 1, sfx: "kick",  swing: "whoosh" },
+    heavy: { anim: "heavy", fps: 12, imp: 3, dmg: 9,   reach: .60, knock: .70, lift: 0,   tier: 2, sfx: "heavy", swing: "whoosh_big" },
+    upper: { anim: "upper", fps: 12, imp: 2, dmg: 8,   reach: .50, knock: .15, lift: 1.0, tier: 2, sfx: "heavy", swing: "whoosh_big" },
+    fly:   { anim: "fly",   fps: 11, imp: 2, dmg: 8.5, reach: .70, knock: .60, lift: .35, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .55 }
+  };
+  const WORDS_FX = ["pow", "bam", "wham", "crack", "smack", "bonk"];
+  const LINES = {
+    1: { intro: "Mmph! Let's go!", combo: "Mmph mmph! Too fast!", taunt: "Heh heh! Mmph!", win: "I won! Woohoo!", lose: "Aw... not again...", finisher: "Take this!" },
+    2: { intro: "Oh hamburgers! I'm gonna fight real good!", combo: "Gee whiz, I'm really doing it!", taunt: "Oh, sorry! I didn't mean it!", win: "Wow, I won? My dad's gonna ground me!", lose: "Aw, nuts.", finisher: "Here comes the big one, fellas!" },
+    3: { intro: "Alright dude, let's settle this fairly.", combo: "Precision, dude!", taunt: "Seriously, dude?", win: "See? Accuracy wins, dude!", lose: "Dude, this is so lame.", finisher: "This one's for everybody!" },
+    4: { intro: "Respect my typing skills!", combo: "Hehe, I'm a typing genius!", taunt: "Hehe, sweet!", win: "I am the champion! Hehehe!", lose: "Screw you guys, I'm going home!", finisher: "Time for my ultimate move!" },
+    5: { intro: "Okay dude, let's just get this over with.", combo: "Dude, I'm on fire!", taunt: "Come on, man!", win: "Dude. That was awesome.", lose: "Aw, man, this sucks.", finisher: "Alright. Finishing move!" }
+  };
+  const SENTENCES = [
+    ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow",
+     "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight",
+     "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch",
+     "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach",
+     "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing"],
+    ["The Bus Stop Is My Arena", "Cartman Ate All The Cheesy Poofs Again", "Kenny Never Takes Off His Parka", "Kyle Practiced Typing All Winter",
+     "Stan Just Wants To Go Home", "Butters Is Grounded Again", "Welcome To The FingersBrawl Championship", "My Keyboard Is A WEAPON",
+     "Snow Day Means Fight Day", "Recess Is Over So Type FASTER", "The Mountain Town Is Watching", "Never Bring Mittens To A Keyboard Fight",
+     "This Combo Is Totally LEGAL", "Hot Cocoa Fuels My Fingers", "Colorado Has The Best Snowball Fights", "Respect The Caps Lock", "Your Fingers Are Too Slow"],
+    ["Oh no, the bus is leaving!", "Wait, who ate my Cheesy Poofs?", "Kenny, put the parka down!", "Hey! That's not fair, dude.", "Ready? Set. Type!",
+     "Is that your best combo?", "Snow day! No school, just fighting.", "Mom, I'm busy. Winning!", "Dude, your typing is weak.", "Seriously? Again?",
+     "That's it, I'm going home!", "Okay, okay... one more round.", "Butters, stop apologizing!", "Whatever, I do what I want!",
+     "Type faster, the teacher is coming!", "Wow, nice combo, dude!", "Respect my keyboard skills!", "No way! Rematch, right now."]
+  ];
+  const TIPS = ["Every finished WORD is an attack. Long words hit harder.", "Clean words build your COMBO and fill your SPECIAL meter.",
+    "When SPECIAL is full, your next word unleashes your signature move!", "Hold ↓ to block when the opponent glows red. Watch your guard meter.",
+    "Too many typos and the opponent punishes you. Accuracy first!", "Round 2 needs Capitals. Round 3 adds punctuation too.",
+    "Win the round on the clock and your fighter finishes it with a special move."];
+
+  /* ================= SETTINGS ================= */
+  const DEF = { music: 60, sfx: 85, voice: 90, shake: true, fx: "normal", diff: "normal" };
+  const S = Object.assign({}, DEF, (() => { try { return JSON.parse(localStorage.getItem("fb_settings") || "{}"); } catch (e) { return {}; } })());
+  function saveSettings() { try { localStorage.setItem("fb_settings", JSON.stringify(S)); } catch (e) {} applySettings(); }
+  function applySettings() { document.body.classList.toggle("noshake", !S.shake); Snd.setVolumes(); }
+
+  /* ================= AUDIO ================= */
+  const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare"];
+  const Snd = {
+    ctx: null, buf: {}, music: null, musicName: "", voiceEl: null, annEl: null, unlocked: false,
+    unlock() {
+      if (this.unlocked) return; this.unlocked = true;
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      SFX.forEach(n => fetch("./assets/audio/sfx/" + n + ".mp3").then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(d => { this.buf[n] = d; }).catch(() => {}));
+    },
+    sfx(n, vol = 1, rate = 1) {
+      if (!this.ctx || !this.buf[n] || !S.sfx) return;
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      s.buffer = this.buf[n]; s.playbackRate.value = rate; g.gain.value = vol * S.sfx / 100;
+      s.connect(g).connect(this.ctx.destination); s.start();
+    },
+    playMusic(name) {
+      if (!this.unlocked || this.musicName === name) return;
+      this.musicName = name;
+      const old = this.music;
+      if (old) { const o = old; let v = o.volume; const t = setInterval(() => { v -= .06; if (v <= 0) { clearInterval(t); o.pause(); } else o.volume = v; }, 40); }
+      if (!name) { this.music = null; return; }
+      const a = new Audio("./assets/audio/" + name + ".mp3"); a.loop = true; a.volume = 0; a.preload = "auto";
+      a.play().catch(() => {}); this.music = a;
+      const target = () => S.music / 100 * (name === "music_fight" ? .55 : .7);
+      let v = 0; const t = setInterval(() => { v += .05; if (v >= target()) { clearInterval(t); a.volume = target(); } else a.volume = v; }, 50);
+    },
+    setVolumes() { if (this.music) this.music.volume = S.music / 100 * (this.musicName === "music_fight" ? .55 : .7); },
+    voice(char, key) { this._say("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", "voiceEl"); },
+    ann(key) { this._say("./assets/audio/vo/ann_" + key + ".mp3", "annEl"); },
+    _say(url, slot) {
+      return; // voice lines not shipped yet; speech bubbles carry the dialogue
+      if (!this.unlocked || !S.voice) return;
+      try { if (this[slot]) this[slot].pause(); const a = new Audio(url); a.volume = S.voice / 100; a.play().catch(() => {}); this[slot] = a; } catch (e) {}
+    }
+  };
+
+  /* ================= BOOT / PRESS START ================= */
+  function boot() {
+    const el = $("boot"); if (!el) return;
+    const urls = ["./background.jpg", "./logo.webp", "./hall.jpg", "./vs.webp", "./round-sign.webp", "./assets/ui/loading_bg.webp", "./assets/fx/impact_star_01.webp",
+      ...[1, 2, 3, 4, 5].map(THUMB)];
+    let done = 0; const bar = el.querySelector(".bar i");
+    Promise.all(urls.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { done++; bar.style.width = (done / urls.length * 100) + "%"; r(); }; i.src = u; })))
+      .then(() => setTimeout(() => el.classList.add("ready"), 250));
+    const go = e => {
+      if (!el.classList.contains("ready")) return;
+      if (e && e.type === "keydown") e.preventDefault();
+      Snd.unlock(); el.classList.add("gone"); setTimeout(() => el.remove(), 600);
+      removeEventListener("keydown", go, true); removeEventListener("pointerdown", go, true);
+      setTimeout(() => { Snd.playMusic("music_menu"); Snd.ann("welcome"); }, 120);
+      // deep link: ?join=CODE
+      const code = new URLSearchParams(location.search).get("join");
+      if (code) setTimeout(() => MP.openLobby(code), 400);
+    };
+    addEventListener("keydown", go, true); addEventListener("pointerdown", go, true);
+  }
+
+  /* ================= MENU / SELECT HOOKS ================= */
+  function hookMenus() {
+    document.querySelectorAll(".item").forEach(b => { b.addEventListener("mouseenter", () => Snd.sfx("hover", .6)); b.addEventListener("click", () => Snd.sfx("click")); });
+    document.addEventListener("keydown", e => { if (!FB.active() && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) Snd.sfx("hover", .5); if (!FB.active() && e.key === "Enter") Snd.sfx("click"); });
+    document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".nav-btn, .back, .cbtn, .vs-start, .card")) Snd.sfx("click"); }, true);
+    // select screen: rebuild the side cards into stats + bio cards
+    const left = $("leftPanel"), right = $("rightPanel");
+    if (left && right) {
+      left.innerHTML = '<div class="panel-kicker">FIGHTER STATS</div><div class="card-body"><div class="style-title" id="styleTitle"></div>' +
+        ["SPEED", "POWER", "DEFENSE", "COMBO"].map((k, i) => '<div class="stat-row"><span>' + k + '</span><div class="stat-bar"><i id="stb' + i + '"></i></div></div>').join("") +
+        '<div class="stat-row" style="grid-template-columns:auto 1fr"><span>SPECIAL</span><b id="stSpecial" style="font-weight:400;color:var(--red);text-align:right"></b></div>' +
+        '<p class="fight-copy" id="fightCopy"></p></div>';
+      right.innerHTML = '<div class="panel-kicker">CHARACTER BIO</div><div class="card-body"><div class="bio-name" id="cname"></div><div class="bio-sub" id="bioSub"></div><p class="bio-story" id="story"></p></div>';
+    }
+    window.FBSelect = function (i) {
+      const id = i + 1, st = STATS[id];
+      st.forEach((v, n) => { const b = $("stb" + n); if (b) b.style.width = (v * 20) + "%"; });
+      const sp = $("stSpecial"); if (sp) sp.textContent = SPECIAL[id];
+      Snd.sfx("hover", .7);
+    };
+    // settings modal
+    const set = $("settings");
+    if (set) {
+      set.querySelector(".panel").innerHTML = '<h2 id="setTitle">SETTINGS</h2>' +
+        rng("MUSIC", "music") + rng("SOUND EFFECTS", "sfx") + rng("VOICES", "voice") +
+        seg("CPU DIFFICULTY", "diff", [["easy", "EASY"], ["normal", "NORMAL"], ["hard", "HARD"]]) +
+        seg("HIT EFFECTS", "fx", [["low", "LOW"], ["normal", "NORMAL"]]) +
+        seg("SCREEN SHAKE", "shake", [[true, "ON"], [false, "OFF"]]) +
+        '<label class="row">FULLSCREEN <span class="toggle"><input type="checkbox" id="fs" /> ON</span></label>' +
+        '<button class="back" data-close="settings">BACK</button>';
+      set.querySelectorAll("input[type=range]").forEach(r => r.addEventListener("input", () => { S[r.dataset.k] = +r.value; saveSettings(); if (r.dataset.k === "sfx") Snd.sfx("light"); }));
+      set.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+        const k = b.parentNode.dataset.k; let v = b.dataset.v; if (v === "true") v = true; if (v === "false") v = false;
+        S[k] = v; saveSettings(); b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); Snd.sfx("click");
+      }));
+      set.querySelector("[data-close]").addEventListener("click", () => { if (typeof closeOverlays === "function") closeOverlays(); });
+      $("fs").addEventListener("change", async e => { try { if (e.target.checked) await document.documentElement.requestFullscreen(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch (_) {} });
+    }
+    function rng(label, k) { return '<label class="row">' + label + ' <input type="range" min="0" max="100" value="' + S[k] + '" data-k="' + k + '" /></label>'; }
+    function seg(label, k, opts) { return '<div class="row">' + label + ' <span class="seg" data-k="' + k + '">' + opts.map(([v, t]) => '<button type="button" data-v="' + v + '" class="' + (S[k] === v ? "on" : "") + '">' + t + "</button>").join("") + "</span></div>"; }
+  }
+
+  /* ================= FIGHT ENGINE ================= */
+  const frameUrl = (id, anim, i) => "./assets/chars/" + id + "_" + anim + "_" + String(i + 1).padStart(2, "0") + ".webp";
+  const fxUrl = n => "./assets/fx/" + n + ".webp";
+  const missing = {}; // id -> {anim:true}
+  const cache = new Map();
+  function load(url) {
+    if (cache.has(url)) return cache.get(url).p;
+    const im = new Image(); im.decoding = "async";
+    const p = new Promise(res => { im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(true)); im.onerror = () => res(false); });
+    im.src = url; cache.set(url, { im, p }); return p;
+  }
+  function preload(a, b, onProgress) {
+    const jobs = [];
+    ["fight_arena_background", "fight_hud_frame", "typing_panel_frame", "typing_input_frame", "round_transition_burst", "hud_combo_badge", "loading_bg"].forEach(n => jobs.push(load("./assets/ui/" + n + ".webp")));
+    ["pow", "bam", "wham", "crack", "smack", "bonk", "impact_star_01", "impact_star_02", "dust_puff", "hit_spark_small", "impact_burst_large"].forEach(n => jobs.push(load(fxUrl(n))));
+    [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) if (!FALLBACK[an]) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
+    let done = 0; jobs.forEach(j => j.then(() => { done++; onProgress && onProgress(done / jobs.length); }));
+    return Promise.all(jobs);
+  }
+  const animOf = (id, an) => FALLBACK[an] ? animOf(id, FALLBACK[an]) : an;
+
+  const el = {};
+  function grabEls() {
+    Object.assign(el, { root: $("fight"), arena: $("fArena"), cam: $("fCam"), fx: $("fFx"), banner: $("fBanner"), bnBig: $("bnBig"), bnSub: $("bnSub"), flash: $("fFlash"),
+      speed: $("fSpeed"), vig: $("fVig"), cut: $("fCutin"), cutImg: $("cutImg"), cutName: $("cutName"), tape: $("fTape"), ticker: $("fTicker"), label: $("fLabel"),
+      combo: $("fCombo"), comboN: $("fComboN"), guard: $("fGuard"), wpm: $("stWpm"), acc: $("stAcc"), words: $("stWords"), timer: $("hudTimer"), round: $("hudRound"),
+      hud: $("fHud"), panel: $("fPanel"), dim: $("fDim"), card: $("fCard"), loading: $("fLoading"), loadBar: $("ldBar"), ldStatus: $("ldStatus"),
+      ncL: $("ncL"), ncR: $("ncR"), spL: $("spL"), spR: $("spR") });
+  }
+  function mkF(node) {
+    return { el: node, img: node.querySelector("img"), bubble: node.querySelector(".bubble"), id: 0, anim: "idle", frame: 0, acc: 0, fps: 8, loop: true, onFrame: null, onEnd: null,
+      holdAt: -1, holding: false, cur: "", x: 0, y: 0, vy: 0, kx: 0, dashTo: null, state: "idle", hp: 100, meter: 0, windup: 0, move: null, bubbleT: 0, air: false };
+  }
+  let opp, ply;
+  const fxPool = []; let fxI = 0;
+
+  const G = { on: false, mode: "cpu", state: "off", paused: false, round: 0, timeLeft: ROUND_TIME, t: 0, tl: null, tlI: 0, hitstop: 0, timeScale: 1, slowT: 0,
+    text: "", pos: 0, wordStart: 0, wordErr: false, wordStarted: false, combo: 0, rng: Math.random, seed: 1, ai: 0, guard: 1, blockHeld: false, errHeat: 0,
+    r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
+  const newStats = () => ({ correct: 0, incorrect: 0, words: 0, attempted: 0, active: 0, best: 0, dealt: 0, taken: 0 });
+  const isAuth = () => G.mode !== "guest";
+
+  /* ---------- animation ---------- */
+  function setFrame(f) { const u = frameUrl(f.id, f.anim, f.frame); if (f.cur !== u) { f.cur = u; f.img.src = u; } }
+  function play(f, an, o = {}) {
+    f.anim = animOf(f.id, an); f.frame = 0; f.acc = 0; f.fps = o.fps || 8; f.loop = !!o.loop;
+    f.onFrame = o.onFrame || null; f.onEnd = o.onEnd || null; f.holdAt = o.holdAt == null ? -1 : o.holdAt; f.holding = o.holdAt != null; setFrame(f);
+  }
+  function toIdle(f) { f.state = "idle"; f.move = null; f.dashTo = null; play(f, "idle", { fps: P[f.id].idle, loop: true }); }
+  function stepAnim(f, dt) {
+    if (f.holding && f.frame === f.holdAt) return;
+    f.acc += dt * f.fps;
+    while (f.acc >= 1) {
+      f.acc -= 1;
+      if (f.frame + 1 >= FRAMES[f.anim]) {
+        if (f.loop) f.frame = 0;
+        else { const cb = f.onEnd; f.onEnd = null; f.acc = 0; if (cb) cb(); return; }
+      } else f.frame++;
+      setFrame(f); if (f.onFrame) f.onFrame(f.frame);
+      if (f.holding && f.frame === f.holdAt) return;
+    }
+  }
+
+  /* ---------- layout & motion ---------- */
+  function layout() {
+    const r = el.arena.getBoundingClientRect(); G.W = r.width; G.H = r.height;
+    G.fs = Math.round(Math.min(r.height * .72, r.width * (r.width < 700 ? .46 : .33)));
+    [opp, ply].forEach(f => f.el.style.setProperty("--fs", G.fs + "px"));
+  }
+  addEventListener("resize", () => { if (G.on) layout(); });
+  const dir = f => f === opp ? 1 : -1;
+  const other = f => f === opp ? ply : opp;
+  const homeGap = () => G.fs * .92;
+  const bounds = () => [G.fs * .28, G.W - G.fs * .28];
+  function motion(dt) {
+    const mid = clamp((opp.x + ply.x) / 2, G.W * .3, G.W * .7);
+    const midT = mid + (G.W / 2 - mid) * Math.min(1, dt * .8);
+    for (const f of [opp, ply]) {
+      const [lo, hi] = bounds();
+      if (f.dashTo != null) f.x += (f.dashTo - f.x) * Math.min(1, dt * 22);
+      else if (!f.air && ["idle", "block", "windup", "hit"].includes(f.state) && G.state !== "intro0") {
+        const home = midT - dir(f) * homeGap() / 2;
+        f.x += (home - f.x) * Math.min(1, dt * (f.state === "hit" ? 1.2 : 3));
+      }
+      if (f.kx) { f.x += f.kx * dt; f.kx *= Math.exp(-7 * dt); if (Math.abs(f.kx) < 5) f.kx = 0; }
+      f.x = clamp(f.x, lo, hi);
+      if (f.air || f.y > 0 || f.vy) {
+        f.vy -= G.H * 4.2 * dt; f.y += f.vy * dt;
+        if (f.y <= 0) { f.y = 0; f.vy = 0; if (f.air) { f.air = false; land(f); } }
+      }
+      f.el.style.setProperty("--x", f.x.toFixed(1) + "px");
+      f.el.style.setProperty("--y", f.y.toFixed(1) + "px");
+      f.el.style.setProperty("--ss", (1 - Math.min(.5, f.y / G.H)).toFixed(2));
+    }
+    // keep fighters from passing through each other
+    const minGap = G.fs * .34;
+    if (ply.x - opp.x < minGap) { const c = (ply.x + opp.x) / 2; opp.x = c - minGap / 2; ply.x = c + minGap / 2; }
+  }
+  function land(f) {
+    if (G.on) { spawnFx("dust_puff", f.x, G.H * .95, G.fs * .32, { rot: 0, dur: .5 }); Snd.sfx("fall", .45); }
+    if (f.state === "down") { f.el.classList.add("ko"); play(f, "hit", { fps: 1, holdAt: 3 }); f.frame = 3; setFrame(f); return; }
+    if (f.state === "airhit") { f.state = "hit"; play(f, "hit", { fps: 10, onEnd() { if (f.state === "hit") toIdle(f); } }); }
+  }
+
+  /* ---------- fx ---------- */
+  function spawnFx(name, x, y, size, o = {}) {
+    const im = fxPool[fxI++ % fxPool.length];
+    im.classList.remove("pop"); void im.offsetWidth; im.src = fxUrl(name);
+    im.style.left = x + "px"; im.style.top = y + "px";
+    im.style.setProperty("--sz", size + "px"); im.style.setProperty("--rot", (o.rot ?? rand(-12, 12)).toFixed(1) + "deg"); im.style.setProperty("--dur", (o.dur || .4) + "s");
+    im.classList.add("pop");
+  }
+  function contact(def) { return [def.x - dir(def) * G.fs * .1, G.H * .96 - G.fs * .56 - def.y]; }
+  function shake(big) { if (!S.shake) return; el.arena.classList.remove("shake", "shake-big"); void el.arena.offsetWidth; el.arena.classList.add(big ? "shake-big" : "shake"); }
+  function flash() { el.flash.classList.remove("on"); void el.flash.offsetWidth; el.flash.classList.add("on"); }
+  function ghost(f) { // short afterimage on dashes
+    const g = document.createElement("img"); g.className = "ghost" + (f === opp ? " flip" : ""); g.src = f.cur;
+    g.style.width = g.style.height = G.fs + "px"; g.style.left = (f.x - G.fs / 2) + "px"; g.style.bottom = "4%"; g.style.transform = (f === opp ? "scaleX(-1) " : "") + "translateY(" + (-f.y) + "px)";
+    el.cam.appendChild(g); g.animate([{ opacity: .45 }, { opacity: 0 }], { duration: 260, easing: "ease-out" }).onfinish = () => g.remove();
+  }
+  function bubble(f, text, dur = 2) { if (!text) return; f.bubble.textContent = text; f.bubble.classList.add("on"); f.bubbleT = dur; }
+  function say(f, key) { bubble(f, LINES[f.id][key], 2.2); Snd.voice(f.id, key); }
+  function pop(text, x, bad) { const d = document.createElement("div"); d.className = "combo-pop" + (bad ? " bad" : ""); d.textContent = text; d.style.left = x + "px"; d.style.top = "24%"; el.arena.appendChild(d); setTimeout(() => d.remove(), 1000); }
+
+  /* ---------- hud ---------- */
+  function setHp(f) {
+    const box = f === opp ? $("hpOpp") : $("hpPly"); const v = clamp(f.hp, 0, 100);
+    box.querySelector(".fill").style.width = v + "%"; box.querySelector(".lag").style.width = v + "%";
+    box.classList.toggle("low", v <= 50 && v > 25); box.classList.toggle("crit", v <= 25);
+  }
+  function setMeter(f) { const m = f === opp ? el.spL : el.spR; m.querySelector("i").style.width = (f.meter * 100) + "%"; m.classList.toggle("full", f.meter >= 1); }
+  function setPips() {
+    const n = who => G.rounds.filter(r => r.winner === who).length;
+    [["pipsPly", "ply"], ["pipsOpp", "opp"]].forEach(([id, who]) => { const k = n(who); $(id).querySelectorAll("b").forEach((b, i) => b.classList.toggle("won", i < k)); });
+  }
+  const wpm = (c, a) => a > 2 ? Math.round((c / 5) / (a / 60)) : 0;
+  const acc = (c, i) => c + i ? Math.round(c / (c + i) * 100) : 100;
+  function updStats() { const r = G.r; el.wpm.textContent = wpm(r.correct, r.active); el.acc.textContent = acc(r.correct, r.incorrect) + "%"; el.words.textContent = r.words; }
+  function setCombo(bump) { el.comboN.textContent = G.combo; el.combo.classList.toggle("hot", G.combo >= 5); if (bump) { el.combo.classList.remove("bump"); void el.combo.offsetWidth; el.combo.classList.add("bump"); } }
+  function banner(big, sub, noBurst) { el.bnBig.textContent = big; el.bnSub.textContent = sub || ""; el.banner.classList.toggle("nob", !!noBurst); el.banner.classList.remove("on"); void el.banner.offsetWidth; el.banner.classList.add("on"); }
+  const hideBanner = () => el.banner.classList.remove("on");
+
+  /* ---------- sentences / ticker ---------- */
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function nextSentence() {
+    const pool = SENTENCES[G.round]; if (!G.bag || !G.bag.length) { G.bag = pool.map((s, i) => i); for (let i = G.bag.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)); [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]]; } }
+    return pool[G.bag.pop()];
+  }
+  function refill() { while (G.text.length - G.pos < 90) G.text += (G.text ? "   " : "") + nextSentence(); }
+  function renderTape() {
+    const a = Math.max(0, G.pos - 30), b = Math.min(G.text.length, G.pos + 70); let h = "";
+    for (let i = a; i < b; i++) {
+      const ch = G.text[i], cls = i < G.pos ? "ok" : i === G.pos ? "cur" + (ch === " " ? " space" : "") : "";
+      h += '<span' + (cls ? ' class="' + cls + '"' : "") + ">" + (ch === " " ? (i >= G.pos ? '<u class="sp">_</u>' : "&nbsp;") : ch === "<" ? "&lt;" : ch === "&" ? "&amp;" : ch) + "</span>";
+    }
+    el.tape.innerHTML = h;
+    const cur = el.tape.querySelector(".cur");
+    const off = cur ? cur.offsetLeft : el.tape.scrollWidth;
+    el.tape.style.setProperty("--tx", (el.ticker.clientWidth * .3 - off) + "px");
+  }
+  function markBad() {
+    const c = el.tape.querySelector(".cur"); if (c) { c.classList.add("bad"); setTimeout(() => c.classList.remove("bad"), 220); }
+    el.ticker.classList.remove("shake"); void el.ticker.offsetWidth; el.ticker.classList.add("shake");
+  }
+
+  /* ---------- combat ---------- */
+  function chooseMove(word, clean) {
+    const L = word.replace(/[^A-Za-z]/g, "").length;
+    if (clean && G.combo > 0 && G.combo % 10 === 0) return "fly";
+    if (clean && G.combo > 0 && G.combo % 5 === 0) return "upper";
+    if (L <= 3) return "jab";
+    if (L <= 5) return Math.random() < .7 ? "jab" : "kick";
+    if (L <= 7) return Math.random() < .75 ? "kick" : "fly";
+    return Math.random() < .6 ? "heavy" : "upper";
+  }
+  // starts an attack animation; `auth` resolves the hit locally at the impact frame
+  function startAttack(att, mv, o = {}) {
+    const def = other(att), m = MOVES[mv];
+    if (att.pendingHit) { const p = att.pendingHit; att.pendingHit = null; p(); }
+    att.state = "attack"; att.move = mv; att.el.classList.add("front"); def.el.classList.remove("front");
+    att.dashTo = def.x - dir(att) * G.fs * m.reach;
+    if (Math.abs(att.dashTo - att.x) > G.fs * .2) ghost(att);
+    if (m.jump) { att.air = true; att.vy = G.H * m.jump * 2.4; }
+    Snd.sfx(m.swing, .55, rand(.95, 1.08));
+    const hit = () => { att.pendingHit = null; if (o.auth) resolveHit(att, mv, o); };
+    att.pendingHit = hit;
+    play(att, m.anim, { fps: m.fps * P[att.id].atk * (o.speed || 1), onFrame(fr) { if (fr === m.imp && att.pendingHit === hit) hit(); },
+      onEnd() { if (att.pendingHit === hit) hit(); att.dashTo = null; att.el.classList.remove("front"); if (att.state === "attack") { if (att.air) att.state = "idle"; else toIdle(att); } } });
+  }
+  function resolveHit(att, mv, o = {}) {
+    if (!G.on || (G.state !== "playing" && !o.cine)) return;
+    const def = other(att), m = MOVES[mv];
+    let blocked = false;
+    if (!o.cine) {
+      if (def === ply) blocked = ply.state === "block";
+      else if (G.mode === "cpu") blocked = def.state === "idle" && Math.random() < P[def.id].block * (G.combo >= 5 ? .25 : 1) * aiDiff().block;
+      else blocked = G.remoteBlock && def.state !== "attack";
+    }
+    let dmg = m.dmg * (o.mult || 1);
+    if (att === opp && G.mode === "cpu") dmg *= P[opp.id].dmg * [1, 1.1, 1.2][G.round] * aiDiff().dmg;
+    if (blocked) dmg *= .2;
+    if (o.dmg != null) dmg = o.dmg;
+    dmg = Math.round(dmg * 10) / 10;
+    const final = !o.noKo && def.hp - dmg <= 0;
+    applyHit(att, mv, { dmg, blocked, final, cine: o.cine, last: o.last });
+    if (G.mode === "host") Net.send({ t: "hit", a: att === ply ? "H" : "G", mv, dmg, blocked, final, hpH: ply.hp, hpG: opp.hp, cine: !!o.cine, last: !!o.last });
+    if (final && !o.cine) endRound("ko");
+  }
+  // visuals + hp for a resolved hit (runs on every client)
+  function applyHit(att, mv, h) {
+    const def = other(att), m = MOVES[mv], heavy = m.tier >= 2 || h.cine;
+    const [x, y] = contact(def);
+    def.hp = Math.max(0, def.hp - h.dmg); setHp(def);
+    if (G.r) { if (att === ply) G.r.dealt += h.dmg; else G.r.taken += h.dmg; }
+    if (h.blocked) {
+      Snd.sfx("block", .7); spawnFx("hit_spark_small", x, y, G.fs * .26);
+      def.kx = dir(att) * G.fs * 1.2;
+      if (def.state === "idle" && def !== ply) { def.state = "block"; play(def, "block", { fps: 16, onEnd() { if (def.state === "block") toIdle(def); } }); }
+      return;
+    }
+    Snd.sfx(m.sfx, heavy ? .95 : .75, rand(.92, 1.06));
+    // effects used sparingly: a spark every hit, a comic word only on big hits (with cooldown)
+    spawnFx("hit_spark_small", x, y, G.fs * (heavy ? .34 : .24));
+    if (heavy && G.wordsFxT <= 0 && S.fx !== "low") { spawnFx(pick1(m.tier >= 2 ? ["wham", "crack", "pow"] : WORDS_FX), x + dir(att) * G.fs * .05, y - G.fs * .18, G.fs * .5); G.wordsFxT = 1.4; }
+    if (h.final || h.last) { spawnFx("impact_burst_large", x, y, G.fs * .7, { dur: .5 }); flash(); }
+    def.el.classList.add("hurt"); setTimeout(() => def.el.classList.remove("hurt"), 90);
+    if (heavy) { G.hitstop = .075 * P[att.id].weight; shake(true); } else if (m.tier === 1) shake(false);
+    // reaction
+    if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); G.ai = rand(...P[def.id].ai) * aiScale(); }
+    if (def.pendingHit) { const p = def.pendingHit; def.pendingHit = null; p(); }
+    if (def.state === "attack" && !heavy && !h.final) return; // light hits don't interrupt an attack
+    def.dashTo = null; def.kx = dir(att) * G.fs * m.knock * 6;
+    if (h.final || h.last) { knockdown(def, att); return; }
+    if (m.lift || def.air) { def.state = "airhit"; def.air = true; def.vy = Math.max(def.vy, G.H * (m.lift || .35) * 2.6); play(def, "hit", { fps: 1, holdAt: 1 }); return; }
+    def.state = "hit"; play(def, "hit", { fps: 12, onEnd() { if (def.state === "hit") toIdle(def); } });
+  }
+  function knockdown(def, att) {
+    def.state = "down"; def.air = true; def.vy = G.H * 1.25; def.kx = dir(att) * G.fs * 4.5;
+    play(def, "hit", { fps: 7, holdAt: 2 }); slowmo(.9);
+    Snd.sfx("ko", .9);
+  }
+  function slowmo(t) { G.slowT = t; G.timeScale = .3; }
+
+  /* ---------- AI (cpu mode) ---------- */
+  const aiScale = () => [1, .9, .82][G.round] * aiDiff().speed;
+  const aiDiff = () => ({ easy: { speed: 1.35, dmg: .8, block: .6 }, normal: { speed: 1, dmg: 1, block: 1 }, hard: { speed: .75, dmg: 1.15, block: 1.4 } })[S.diff] || { speed: 1, dmg: 1, block: 1 };
+  function aiPickMove() { const mix = P[opp.id].mix; let tot = 0; for (const k in mix) tot += mix[k]; let r = Math.random() * tot; for (const k in mix) { r -= mix[k]; if (r <= 0) return k; } return "jab"; }
+  function aiStart(fast) {
+    if (opp.meter >= 1 && !fast) { special(opp); return; }
+    const mv = fast ? "kick" : aiPickMove();
+    opp.state = "windup"; opp.move = mv; opp.windup = fast ? .18 : (MOVES[mv].tier >= 2 ? .7 : .5) * aiDiff().speed;
+    opp.el.classList.add("tele"); play(opp, MOVES[mv].anim, { fps: 1, holdAt: 0 });
+  }
+  function aiRelease() { const mv = opp.move; opp.el.classList.remove("tele"); startAttack(opp, mv, { auth: true }); G.ai = rand(...P[opp.id].ai) * aiScale(); }
+
+  /* ---------- specials & finishers ---------- */
+  function cutin(f) {
+    el.cut.classList.toggle("right", f === ply); el.cut.style.setProperty("--accent", ACCENT[f.id]);
+    el.cutImg.src = FULL(f.id); el.cutName.textContent = SPECIAL[f.id];
+    el.cut.classList.remove("on"); void el.cut.offsetWidth; el.cut.classList.add("on");
+  }
+  function special(att, opts = {}) {
+    const def = other(att), finisher = !!opts.finisher;
+    att.meter = 0; setMeter(att); G.cine = true; att.el.classList.add("aura");
+    if (G.mode === "host" && !opts.remote) Net.send({ t: "special", a: att === ply ? "H" : "G", finisher });
+    if (G.mode === "guest" && !opts.remote && att === ply) Net.send({ t: "special" });
+    if (att.pendingHit) att.pendingHit = null;
+    if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); }
+    def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
+    cutin(att); Snd.sfx("charge", .9); say(att, "finisher"); el.vig.classList.add("on");
+    const auth = isAuth();
+    const base = finisher ? null : [7, 8, 11];
+    const steps = [
+      [1.05, () => { el.cut.classList.remove("on"); el.speed.classList.add("on"); el.cam.classList.add("zoom-s"); startAttack(att, "fly", { auth, cine: true, dmg: base ? base[0] : 0, noKo: true, speed: 1.2 }); }],
+      [1.6, () => { startAttack(att, "upper", { auth, cine: true, dmg: base ? base[1] : 0, noKo: true, speed: 1.3 }); }],
+      [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
+      [2.9, () => {
+        el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s"); el.vig.classList.remove("on"); att.el.classList.remove("aura"); G.cine = false;
+        if (G.state === "playing" && auth && def.hp <= 0) endRound("ko");
+        if (opts.done) opts.done();
+      }]
+    ];
+    G.seq = { t: 0, steps, i: 0 };
+  }
+
+  /* ---------- blocking ---------- */
+  function blockDown() {
+    if (G.state !== "playing" || G.cine || G.blockHeld) return; G.blockHeld = true;
+    if (G.guard <= .05 || ["attack", "hit", "airhit", "down"].includes(ply.state)) return;
+    ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); if (G.mode === "guest") Net.send({ t: "blk", on: true });
+  }
+  function blockUp() {
+    G.blockHeld = false; if (G.mode === "guest") Net.send({ t: "blk", on: false });
+    if (ply.state !== "block") return; ply.el.classList.remove("guard"); ply.holding = false; ply.fps = 16; ply.onEnd = () => { if (ply.state === "block") toIdle(ply); };
+  }
+
+  /* ---------- typing ---------- */
+  function typeChar(ch) {
+    if (G.state !== "playing" || G.paused || G.cine) return;
+    if (!G.wordStarted) { G.wordStarted = true; G.wordStart = G.pos; G.wordErr = false; G.r.attempted++; }
+    const exp = G.text[G.pos];
+    if (ch === exp) {
+      G.pos++; G.r.correct++;
+      if (G.pos % 3 === 0) Snd.sfx("key", .25, rand(.9, 1.15));
+      const next = G.text[G.pos];
+      if (exp !== " " && (next === " " || next === undefined)) completeWord(G.text.slice(G.wordStart, G.pos));
+      if (next === " " || exp === " ") { if (exp === " ") { G.wordStarted = false; } }
+      refill(); renderTape();
+    } else {
+      G.r.incorrect++; G.wordErr = true; Snd.sfx("error", .45); markBad();
+      if (G.combo > 0) { G.combo = 0; setCombo(true); }
+      if (G.mode === "cpu") {
+        G.errHeat += 1;
+        if (G.errHeat >= 3.2 && opp.state === "idle") { G.errHeat = 0; pop("SLOPPY!", ply.x, true); el.label.classList.remove("warn"); void el.label.offsetWidth; el.label.classList.add("warn"); aiStart(true); }
+      }
+    }
+    updStats();
+  }
+  function completeWord(word) {
+    G.wordStarted = false;
+    const clean = !G.wordErr; G.r.words++;
+    if (clean) {
+      G.combo++; G.r.best = Math.max(G.r.best, G.combo); setCombo(true);
+      ply.meter = Math.min(1, ply.meter + .085); setMeter(ply);
+      if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) say(ply, "combo"); }
+    }
+    if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
+    const mv = chooseMove(word, clean), mult = (1 + Math.min(G.combo, 15) * .03) * (clean ? 1 : .6);
+    if (G.mode === "guest") { startAttack(ply, mv, { auth: false }); Net.send({ t: "atk", mv, mult }); }
+    else { startAttack(ply, mv, { auth: true, mult }); if (G.mode === "host") Net.send({ t: "anim", mv }); }
+  }
+  function onKey(e) {
+    if (!G.on) return;
+    if (e.key === "Escape") { e.preventDefault(); if (G.paused) resume(); else if (["intro", "intro0", "playing", "ending"].includes(G.state)) pause(); return; }
+    if (G.paused) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); blockDown(); return; }
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); typeChar(e.key);
+  }
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("keyup", e => { if (G.on && e.key === "ArrowDown") blockUp(); }, true);
+  addEventListener("blur", () => { if (G.on && G.mode === "cpu" && !G.paused && ["intro", "playing"].includes(G.state)) pause(); });
+
+  /* ---------- rounds ---------- */
+  function resetFighters(walkIn) {
+    for (const f of [opp, ply]) {
+      f.hp = 100; f.y = 0; f.vy = 0; f.kx = 0; f.air = false; f.dashTo = null; f.pendingHit = null; f.windup = 0; f.bubbleT = 0;
+      f.el.classList.remove("tele", "hurt", "guard", "aura", "front", "ko"); f.bubble.classList.remove("on"); setHp(f); setMeter(f); toIdle(f);
+      f.x = walkIn ? (f === opp ? G.W * .06 : G.W * .94) : G.W / 2 - dir(f) * homeGap() / 2;
+    }
+  }
+  function phaseIntro(i, seed) {
+    G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
+    G.seed = seed; G.rng = mulberry(seed + i * 977); G.text = ""; G.pos = 0; G.wordStarted = false;
+    el.root.classList.remove("cine"); hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s");
+    el.round.textContent = ROUNDS[i].name; el.timer.textContent = ROUND_TIME; el.timer.classList.remove("hurry");
+    el.tape.innerHTML = ""; el.ticker.classList.add("off");
+    G.t = 0; G.tlI = 0;
+    if (i === 0) {
+      G.state = "intro0"; el.hud.classList.add("hide"); el.panel.classList.add("hide");
+      // Tekken-style walk-in with name cards and voice intros
+      opp.dashTo = G.W / 2 - homeGap() / 2; ply.dashTo = G.W / 2 + homeGap() / 2;
+      G.tl = [
+        [0, () => { el.ncL.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
+        [.35, () => say(opp, "intro")],
+        [1.9, () => { el.ncR.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
+        [2.2, () => say(ply, "intro")],
+        [3.9, () => { el.ncL.classList.remove("on"); el.ncR.classList.remove("on"); el.hud.classList.remove("hide"); el.panel.classList.remove("hide"); opp.dashTo = ply.dashTo = null; }],
+        [4.3, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }],
+        [5.6, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }],
+        [6.2, beginPlay]
+      ];
+    } else {
+      G.state = "intro";
+      G.tl = [[0, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }], [1.4, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }], [2.0, beginPlay]];
+    }
+  }
+  function beginPlay() {
+    hideBanner(); G.state = "playing"; G.ai = rand(...P[opp.id].ai) * aiScale() * .7;
+    el.ticker.classList.remove("off"); refill(); renderTape(); updStats();
+    if (G.mode === "host") Net.send({ t: "go" });
+  }
+  function endRound(reason, forced) {
+    if (G.state !== "playing") return;
+    if (G.mode === "guest" && !forced) return; // host decides
+    G.state = "ending"; G.t = 0; el.ticker.classList.add("off"); blockUp(); el.root.classList.add("cine"); opp.el.classList.remove("tele");
+    if (opp.state === "windup") toIdle(opp);
+    const winner = forced ? forced.winner : (ply.hp > opp.hp ? "ply" : opp.hp > ply.hp ? "opp" : "draw");
+    const rec = { ...G.r, winner, plyHp: Math.round(ply.hp), oppHp: Math.round(opp.hp), reason };
+    G.rounds.push(rec); setPips();
+    if (G.mode === "host") Net.send({ t: "end", reason, winner: winner === "ply" ? "H" : winner === "opp" ? "G" : "D", hpH: ply.hp, hpG: opp.hp });
+    const W = winner === "ply" ? ply : winner === "opp" ? opp : null;
+    if (reason === "ko") {
+      G.tl = [[.7, () => { banner("K.O.!", null, true); Snd.ann("ko"); }], [2.4, () => { if (W) { winPose(W); } }], [4.2, afterRound]];
+    } else {
+      Snd.sfx("bell", .8);
+      G.tl = W
+        ? [[0, () => { banner("TIME!", "", true); Snd.ann("time"); }], [1.1, () => { hideBanner(); special(W, { finisher: true, remote: G.mode === "guest" }); }], [4.4, () => { banner("K.O.!", null, true); Snd.ann("ko"); }], [5.6, () => winPose(W)], [7.2, afterRound]]
+        : [[0, () => { banner("TIME!", "DRAW", true); Snd.ann("time"); }], [2.4, afterRound]];
+    }
+    G.tlI = 0;
+  }
+  function winPose(W) { hideBanner(); W.state = "win"; play(W, "win", { fps: 3, loop: true }); say(W, "win"); W.dashTo = null; }
+  function afterRound() {
+    hideBanner();
+    if (G.round < 2) roundCard(); else finalCard();
+  }
+  function hideCard() { el.dim.classList.remove("on"); el.card.classList.remove("on"); }
+  function showCard(h) { el.card.innerHTML = h; el.dim.classList.add("on"); el.card.classList.add("on"); }
+  function roundCard() {
+    const r = G.rounds[G.rounds.length - 1], i = G.round, me = r.winner === "ply", them = r.winner === "opp";
+    showCard('<div class="c-kicker">' + ROUNDS[i].name + ' COMPLETE</div>' +
+      '<div class="c-head ' + (me ? "win" : them ? "lose" : "draw") + '">' + (me ? "YOU WIN IT!" : them ? NAMES[opp.id] + " WINS IT" : "DRAW!") + "</div>" +
+      '<div class="c-score"><img src="' + THUMB(ply.id) + '" class="' + (them ? "lost" : "") + '"><span>' + score("ply") + " – " + score("opp") + '</span><img src="' + THUMB(opp.id) + '" class="' + (me ? "lost" : "") + '"></div>' +
+      '<div class="c-line"><span><small>WPM</small>' + wpm(r.correct, r.active) + '</span><span><small>ACC</small>' + acc(r.correct, r.incorrect) + '%</span><span><small>COMBO</small>' + r.best + "</span></div>" +
+      '<div class="c-next"><span class="cd" id="cCd">5</span><div class="nx"><small>NEXT UP · ' + ROUNDS[i + 1].name + "</small><b>" + ROUNDS[i + 1].diff + "</b></div></div>");
+    G.state = "card"; G.t = 5; G.lastCd = 6; Snd.ann("nextround");
+    if (G.mode === "guest") Net.send({ t: "stats", r });
+  }
+  const score = who => G.rounds.filter(r => r.winner === who).length;
+  function finalCard() {
+    const R = G.rounds, sum = k => R.reduce((s, r) => s + r[k], 0);
+    const pw = score("ply"), ow = score("opp"), dealt = Math.round(sum("dealt")), taken = Math.round(sum("taken"));
+    const out = pw > ow ? "ply" : ow > pw ? "opp" : dealt > taken ? "ply" : taken > dealt ? "opp" : "draw";
+    const head = out === "ply" ? ["VICTORY!", "win", pick1(["You typed them into the snow!", "Fingers of fury, dude!", "Absolutely brutal typing."])]
+      : out === "opp" ? ["DEFEATED!", "lose", pick1(["Your fingers need a snow day.", "Maybe practice at recess?", "Get up. Type again."])] : ["DRAW!", "draw", "Nobody wins. Everybody's cold."];
+    showCard('<div class="c-kicker">MATCH COMPLETE</div><div class="c-head ' + head[1] + '">' + head[0] + '</div>' +
+      '<div style="font:800 clamp(.85rem,1.8vmin,1.1rem) Nunito,sans-serif;color:#5a3a20">' + head[2] + "</div>" +
+      '<div class="c-score"><img src="' + THUMB(ply.id) + '" class="' + (out === "opp" ? "lost" : "") + '"><span>' + pw + " – " + ow + '</span><img src="' + THUMB(opp.id) + '" class="' + (out === "ply" ? "lost" : "") + '"></div>' +
+      '<div class="c-line"><span><small>WPM</small>' + wpm(sum("correct"), sum("active")) + '</span><span><small>ACC</small>' + acc(sum("correct"), sum("incorrect")) + '%</span><span><small>COMBO</small>' + Math.max(...R.map(r => r.best)) +
+      '</span><span><small>WORDS</small>' + sum("words") + "</span>" + (G.oppWpm != null ? '<span><small>THEIR WPM</small>' + G.oppWpm + "</span>" : "") + "</div>" +
+      '<div class="c-btns">' + (G.mode === "cpu" ? '<button class="cbtn red" id="cRematch">REMATCH</button><button class="cbtn" id="cSelect">FIGHTERS</button>' : "") + '<button class="cbtn dark" id="cMenu">MAIN MENU</button></div>');
+    G.state = "final";
+    Snd.ann(out === "ply" ? "youwin" : out === "opp" ? "youlose" : "draw"); Snd.sfx(out === "ply" ? "fanfare" : "fall", .8);
+    if ($("cRematch")) $("cRematch").onclick = () => startMatch(ply.id, opp.id, { mode: "cpu" });
+    if ($("cSelect")) $("cSelect").onclick = () => { stop(); window.FBNav.toSelect(); };
+    $("cMenu").onclick = () => { stop(); Net.close(); window.FBNav.toMenu(); };
+    ($("cRematch") || $("cMenu")).focus();
+  }
+
+  /* ---------- loop ---------- */
+  let last = 0;
+  function loop(t) {
+    requestAnimationFrame(loop);
+    const raw = Math.min(.05, last ? (t - last) / 1000 : 0); last = t;
+    tick(raw);
+  }
+  function tick(raw) {
+    if (!G.on || G.paused) return;
+    if (G.hitstop > 0) { G.hitstop -= raw; return; }
+    if (G.slowT > 0) { G.slowT -= raw; if (G.slowT <= 0) G.timeScale = 1; }
+    const dt = raw * G.timeScale;
+    for (const f of [opp, ply]) { stepAnim(f, dt); if (f.bubbleT > 0) { f.bubbleT -= raw; if (f.bubbleT <= 0) f.bubble.classList.remove("on"); } }
+    motion(dt);
+    if (G.wordsFxT > 0) G.wordsFxT -= raw;
+    if (G.seq) { G.seq.t += dt; const s = G.seq; while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) s.steps[s.i++][1](); if (s.i >= s.steps.length && G.seq === s) G.seq = null; }
+    if (G.tl && G.tlI < G.tl.length && ["intro0", "intro", "ending"].includes(G.state)) { G.t += dt; while (G.tl && G.tlI < G.tl.length && G.t >= G.tl[G.tlI][0]) G.tl[G.tlI++][1](); }
+    if (G.state === "playing") {
+      if (!G.cine) { G.timeLeft -= raw; G.r.active += raw; }
+      if (ply.state === "block") { G.guard = Math.max(0, G.guard - raw * .45); if (G.guard <= 0) blockUp(); } else G.guard = Math.min(1, G.guard + raw * .22);
+      el.guard.style.width = (G.guard * 100).toFixed(0) + "%";
+      if (G.blockHeld && ply.state === "idle" && G.guard > .15) { ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); }
+      G.errHeat = Math.max(0, G.errHeat - raw * .55);
+      if (G.mode === "cpu" && !G.cine) {
+        opp.meter = Math.min(1, opp.meter + raw * .012); setMeter(opp);
+        if (opp.state === "idle" && !opp.air) { G.ai -= raw; if (G.ai <= 0) aiStart(); }
+        else if (opp.state === "windup") { opp.windup -= raw; if (opp.windup <= 0) aiRelease(); }
+      }
+      const s = Math.max(0, Math.ceil(G.timeLeft));
+      if (+el.timer.textContent !== s) { el.timer.textContent = s; el.timer.classList.toggle("hurry", s <= 5); if (s <= 5 && s > 0) Snd.sfx("beep", .35); updStats(); if (G.mode === "host") Net.send({ t: "tick", s }); }
+      if (G.timeLeft <= 0 && isAuth() && !G.cine) { el.timer.textContent = 0; endRound("time"); }
+    } else if (G.state === "card") {
+      G.t -= raw; const n = Math.max(1, Math.ceil(G.t)), cd = $("cCd");
+      if (cd && n !== G.lastCd && G.t <= 5) { G.lastCd = n; cd.textContent = n; cd.classList.remove("tick"); void cd.offsetWidth; cd.classList.add("tick"); Snd.sfx("beep", .5); if (G.t < 4.6) Snd.ann("n" + n); }
+      if (G.t <= 0 && isAuth()) { G.state = "between"; nextRound(); }
+    }
+  }
+  function nextRound() { const s = G.seed; if (G.mode === "host") Net.send({ t: "intro", i: G.round + 1 }); phaseIntro(G.round + 1, s); }
+  requestAnimationFrame(loop);
+
+  /* ---------- pause ---------- */
+  function pause() {
+    if (G.mode !== "cpu") { showCard('<div class="c-kicker">ONLINE MATCH</div><div class="c-head draw">QUIT?</div><div class="c-btns"><button class="cbtn red" id="cResume">KEEP FIGHTING</button><button class="cbtn dark" id="cQuit">QUIT MATCH</button></div>'); G.paused = false; G.pauseCard = true; }
+    else { G.paused = true; showCard('<div class="c-kicker">TIME OUT</div><div class="c-head draw">PAUSED</div><div class="c-btns"><button class="cbtn red" id="cResume">RESUME</button><button class="cbtn dark" id="cQuit">QUIT TO MENU</button></div>'); }
+    $("cResume").onclick = resume; $("cQuit").onclick = () => { stop(); Net.close(); window.FBNav.toMenu(); }; $("cResume").focus();
+  }
+  function resume() { G.paused = false; G.pauseCard = false; hideCard(); last = 0; }
+
+  /* ---------- match control ---------- */
+  async function startMatch(pid, oid, o = {}) {
+    G.on = true; G.paused = false; G.state = "loading"; G.rounds = []; G.mode = o.mode || "cpu"; G.oppWpm = null; G.seed = o.seed || Math.floor(Math.random() * 1e9);
+    el.root.classList.add("on"); el.root.setAttribute("aria-hidden", "false"); hideCard(); hideBanner();
+    ply.id = pid; opp.id = oid;
+    $("nmPly").textContent = (G.mode === "cpu" ? "YOU · " : "YOU · ") + NAMES[pid]; $("nmOpp").textContent = (G.mode === "cpu" ? "" : "RIVAL · ") + NAMES[oid];
+    $("nmPlyImg").src = THUMB(pid); $("nmOppImg").src = THUMB(oid);
+    el.ncL.innerHTML = "<b>" + FULLNAMES[oid] + "</b><small>" + STYLE[oid] + "</small>"; el.ncL.style.setProperty("--accent", ACCENT[oid]);
+    el.ncR.innerHTML = "<b>" + FULLNAMES[pid] + "</b><small>" + STYLE[pid] + "</small>"; el.ncR.style.setProperty("--accent", ACCENT[pid]);
+    setPips(); Snd.playMusic("music_fight");
+    // cinematic loading screen
+    $("ldL").src = FULL(oid); $("ldR").src = FULL(pid); $("ldNameL").textContent = NAMES[oid]; $("ldNameR").textContent = NAMES[pid];
+    $("ldTip").innerHTML = "<b>TIP</b>" + pick1(TIPS); el.loadBar.style.width = "0%"; el.ldStatus.textContent = "LOADING FIGHTERS";
+    el.loading.classList.remove("go"); el.loading.classList.add("on"); void el.loading.offsetWidth; el.loading.classList.add("go");
+    Snd.sfx("whoosh_big", .7); setTimeout(() => Snd.sfx("heavy", .7), 520); setTimeout(() => Snd.ann("ready"), 700);
+    const t0 = performance.now();
+    await preload(pid, oid, p => el.loadBar.style.width = Math.round(p * 100) + "%");
+    await new Promise(r => setTimeout(r, Math.max(0, 2200 - (performance.now() - t0))));
+    if (!G.on) return;
+    layout();
+    if (G.mode === "cpu") { el.loading.classList.remove("on"); phaseIntro(0, G.seed); return; }
+    // online: wait for both sides to finish loading
+    el.ldStatus.innerHTML = 'WAITING FOR RIVAL<span class="dots"></span>';
+    Net.send({ t: "loaded" }); G.state = "waitload";
+    if (G.mode === "host") Net.tryBegin();
+  }
+  function beginOnline() { if (!G.on) return; el.loading.classList.remove("on"); phaseIntro(0, G.seed); }
+  function stop() {
+    G.on = false; G.state = "off"; G.paused = false; G.seq = null; G.cine = false;
+    hideCard(); hideBanner(); el.loading.classList.remove("on");
+    el.root.classList.remove("on"); el.root.setAttribute("aria-hidden", "true");
+    for (const f of [opp, ply]) { f.bubble.classList.remove("on"); f.el.classList.remove("tele", "hurt", "guard", "aura"); }
+    Snd.playMusic("music_menu");
+  }
+
+  /* ================= ONLINE MULTIPLAYER (PeerJS, share code) ================= */
+  const Net = {
+    peer: null, conn: null, role: null, code: "", myPick: 0, theirPick: 0, myReady: false, theirReady: false, loadedMe: false, loadedThem: false,
+    send(m) { try { if (this.conn && this.conn.open) this.conn.send(m); } catch (e) {} },
+    close() { try { this.conn && this.conn.close(); } catch (e) {} try { this.peer && this.peer.destroy(); } catch (e) {} this.conn = this.peer = null; this.role = null; window.MP.active = false; },
+    tryBegin() { if (this.role === "host" && G.state === "waitload" && this.loadedThem) { this.send({ t: "begin" }); beginOnline(); } }
+  };
+  const ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const newCode = () => Array.from({ length: 5 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join("");
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve();
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function lobbyStatus(t, err) { const s = $("lobStatus"); if (s) { s.innerHTML = t; s.classList.toggle("err", !!err); } }
+  function onConn(c) {
+    Net.conn = c;
+    c.on("data", onMsg);
+    c.on("close", () => { if (G.on) { showCard('<div class="c-kicker">CONNECTION LOST</div><div class="c-head lose">RIVAL LEFT!</div><div class="c-btns"><button class="cbtn dark" id="cMenu2">MAIN MENU</button></div>'); $("cMenu2").onclick = () => { stop(); window.FBNav.toMenu(); }; G.state = "final"; } else { lobbyStatus("RIVAL DISCONNECTED", true); } Net.conn = null; });
+    const ready = () => { Snd.ann("challenger"); Snd.sfx("go", .7); lobbyStatus("CONNECTED! PICK YOUR FIGHTER"); setTimeout(() => { closeMulti(); window.MP.active = true; window.FBNav.toSelect(); }, 900); };
+    if (c.open) ready(); else c.on("open", ready);
+  }
+  function onMsg(m) {
+    switch (m.t) {
+      case "pick": Net.theirPick = m.id; renderReady(); break;
+      case "ready": Net.theirReady = true; renderReady(); maybeGo(); break;
+      case "unready": Net.theirReady = false; renderReady(); break;
+      case "go_match": startMatch(Net.myPick, Net.theirPick, { mode: "guest", seed: m.seed }); closeReady(); break;
+      case "loaded": Net.loadedThem = true; Net.tryBegin(); break;
+      case "begin": beginOnline(); break;
+      case "go": if (G.mode === "guest" && G.state !== "playing") beginPlay(); break;
+      case "intro": if (G.mode === "guest") phaseIntro(m.i, G.seed); break;
+      case "tick": if (G.mode === "guest") { G.timeLeft = m.s; el.timer.textContent = m.s; el.timer.classList.toggle("hurry", m.s <= 5); } break;
+      case "blk": G.remoteBlock = m.on; if (m.on && opp.state === "idle") { opp.state = "block"; play(opp, "block", { fps: 16, holdAt: 1 }); } else if (!m.on && opp.state === "block") toIdle(opp); break;
+      case "atk": if (G.mode === "host" && G.state === "playing" && !G.cine) startAttack(opp, m.mv, { auth: true, mult: m.mult }); break; // guest attacked
+      case "anim": if (G.mode === "guest" && !G.cine) startAttack(opp, m.mv, { auth: false }); break; // host attacked
+      case "hit": if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
+      case "special":
+        if (G.mode === "host" && m.a === undefined) { if (G.state === "playing" && !G.cine) special(opp, { remote: true }); }
+        else if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; if (!(m.finisher)) special(att, { remote: true }); }
+        break;
+      case "end": if (G.mode === "guest") { ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); endRound(m.reason, { winner: m.winner === "G" ? "ply" : m.winner === "H" ? "opp" : "draw" }); } break;
+      case "stats": G.oppWpm = wpm(m.r.correct, m.r.active); break;
+    }
+  }
+  function maybeGo() {
+    if (Net.role === "host" && Net.myReady && Net.theirReady && Net.myPick && Net.theirPick) {
+      const seed = Math.floor(Math.random() * 1e9); Net.send({ t: "go_match", seed }); closeReady(); startMatch(Net.myPick, Net.theirPick, { mode: "host", seed });
+    }
+  }
+  function openLobby(joinCode) {
+    const m = $("multi"); if (!m) return;
+    if (typeof overlayOpen !== "undefined") { /* use the page's overlay helper */ }
+    m.innerHTML = '<div class="lobby"><h1>ONLINE BRAWL</h1><div class="lobby-cols">' +
+      '<div class="lob-card"><h3>CREATE PARTY</h3><p>Get a code and send it to a friend.</p><div id="lobCode"></div><button class="cbtn red" id="lobCreate">CREATE</button></div>' +
+      '<div class="lob-card"><h3>JOIN PARTY</h3><p>Type your friend\'s 5-letter code.</p><input class="code-in" id="lobInput" maxlength="5" placeholder="CODE" autocomplete="off" /><button class="cbtn" id="lobJoin">JOIN</button></div>' +
+      '</div><div class="lob-status" id="lobStatus">READY TO BRAWL</div><button class="cbtn dark" id="lobBack" style="justify-self:center">BACK</button></div>';
+    m.classList.add("active"); m.setAttribute("aria-hidden", "false"); window.FBNav.overlay(true);
+    $("lobBack").onclick = () => { Net.close(); closeMulti(); window.FBNav.toMenu(); };
+    $("lobCreate").onclick = createParty;
+    $("lobJoin").onclick = () => joinParty($("lobInput").value);
+    $("lobInput").addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") joinParty(e.target.value); });
+    if (joinCode) { $("lobInput").value = joinCode.toUpperCase(); joinParty(joinCode); }
+  }
+  function closeMulti() { const m = $("multi"); m.classList.remove("active"); m.setAttribute("aria-hidden", "true"); }
+  async function createParty() {
+    Net.close(); lobbyStatus('CONNECTING<span class="dots"></span>');
+    try { await loadPeer(); } catch (e) { lobbyStatus("COULDN'T LOAD ONLINE MODE", true); return; }
+    Net.code = newCode(); Net.role = "host";
+    Net.peer = new Peer("fbrawl-" + Net.code.toLowerCase());
+    Net.peer.on("open", () => {
+      const link = location.origin + location.pathname + "?join=" + Net.code;
+      $("lobCode").innerHTML = '<div class="code-big">' + Net.code + '</div><button class="cbtn" id="lobCopy" style="font-size:1rem;margin-bottom:10px">COPY INVITE LINK</button>';
+      $("lobCopy").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(link); $("lobCopy").textContent = "COPIED!"; };
+      $("lobCreate").style.display = "none";
+      lobbyStatus('WAITING FOR CHALLENGER<span class="dots"></span>'); Snd.ann("waiting");
+    });
+    Net.peer.on("connection", c => { if (Net.conn) { c.close(); return; } onConn(c); });
+    Net.peer.on("error", e => lobbyStatus(e.type === "unavailable-id" ? "CODE CLASH, TRY AGAIN" : "ONLINE ERROR: " + String(e.type || "").toUpperCase(), true));
+  }
+  async function joinParty(code) {
+    code = String(code || "").trim().toUpperCase(); if (code.length !== 5) { lobbyStatus("ENTER A 5-LETTER CODE", true); return; }
+    Net.close(); lobbyStatus('JOINING ' + code + '<span class="dots"></span>');
+    try { await loadPeer(); } catch (e) { lobbyStatus("COULDN'T LOAD ONLINE MODE", true); return; }
+    Net.role = "guest"; Net.code = code; Net.peer = new Peer();
+    Net.peer.on("open", () => { const c = Net.peer.connect("fbrawl-" + code.toLowerCase(), { reliable: true }); onConn(c); setTimeout(() => { if (!Net.conn || !Net.conn.open) lobbyStatus("NO PARTY WITH THAT CODE", true); }, 8000); });
+    Net.peer.on("error", e => lobbyStatus(e.type === "peer-unavailable" ? "NO PARTY WITH THAT CODE" : "ONLINE ERROR: " + String(e.type || "").toUpperCase(), true));
+  }
+  // ready screen (after both picked)
+  function pickChar(id) {
+    Net.myPick = id; Net.myReady = false; Net.send({ t: "pick", id }); Net.send({ t: "unready" });
+    const r = $("readyScreen"); r.classList.add("active"); r.setAttribute("aria-hidden", "false");
+    document.getElementById("selectScreen").classList.remove("active");
+    renderReady(); Snd.ann("ready");
+  }
+  function renderReady() {
+    const r = $("readyScreen"); if (!r || !r.classList.contains("active")) return;
+    r.innerHTML = '<div class="ready-wrap"><div class="ready-side opp"><div class="who">' + (Net.theirPick ? NAMES[Net.theirPick] : "RIVAL") + '</div>' +
+      (Net.theirPick ? '<img src="' + FULL(Net.theirPick) + '" alt="">' : '<div class="who" style="top:40%">CHOOSING<span class="dots"></span></div>') +
+      '<div class="tag ' + (Net.theirReady ? "ok" : "") + '">' + (Net.theirReady ? "READY!" : "NOT READY") + '</div></div>' +
+      '<div class="ready-side me"><div class="who">YOU · ' + NAMES[Net.myPick] + '</div><img src="' + FULL(Net.myPick) + '" alt=""><div class="tag ' + (Net.myReady ? "ok" : "") + '">' + (Net.myReady ? "READY!" : "NOT READY") + "</div></div></div>" +
+      '<img class="ready-vs" src="./vs.webp" alt="VS"><button class="cbtn red ready-btn" id="rdyBtn">' + (Net.myReady ? "WAITING" : "READY!") + '</button><button class="cbtn dark ready-back" id="rdyBack">CHANGE FIGHTER</button>';
+    $("rdyBtn").onclick = () => { if (Net.myReady) return; Net.myReady = true; Net.send({ t: "ready" }); Snd.sfx("go", .7); renderReady(); maybeGo(); };
+    $("rdyBack").onclick = () => { Net.myReady = false; Net.send({ t: "unready" }); closeReady(); window.FBNav.toSelect(); };
+  }
+  function closeReady() { const r = $("readyScreen"); r.classList.remove("active"); r.setAttribute("aria-hidden", "true"); }
+  window.MP = { active: false, openLobby, pickChar };
+
+  /* ================= INIT ================= */
+  function init() {
+    grabEls(); opp = mkF($("fOpp")); ply = mkF($("fPly"));
+    for (let i = 0; i < 10; i++) { const im = document.createElement("img"); im.className = "fx"; im.alt = ""; el.fx.appendChild(im); fxPool.push(im); }
+    const kbd = $("fKbd");
+    el.panel.addEventListener("pointerdown", () => { if (G.on) kbd.focus(); });
+    kbd.addEventListener("input", () => { const v = kbd.value; kbd.value = ""; for (const ch of v) typeChar(ch); });
+    hookMenus(); applySettings(); boot();
+  }
+  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>South Park FingersBrawl</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="icon" href="./favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="./favicon.png" />
+  <meta name="theme-color" content="#c41218" />
+  <link rel="preload" as="image" href="./background.jpg" />
+  <link rel="preload" as="image" href="./logo.webp" />
+  <link rel="preload" as="image" href="./hall.jpg" />
+  <link rel="preload" as="image" href="./thumb1.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@500;700;800;900&family=Russo+One&family=Teko:wght@500;600;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ice: #7ef6ff;
+      --ice-hot: #c8ffff;
+      --navy: #061428;
+      --panel: rgba(4, 16, 38, 0.62);
+      --border: rgba(126, 246, 255, 0.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: #020814;
+      font-family: "Russo One", "Bangers", system-ui, sans-serif;
+      color: #eef9ff;
+    }
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      animation: fadeIn 0.9s ease;
+    }
+    .bg {
+      position: absolute;
+      inset: 0;
+      background: url("./background.jpg") center 62% / cover no-repeat;
+      transform: scale(1.04);
+      animation: idleDrift 18s ease-in-out infinite alternate;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(4,18,48,0.28) 0%, rgba(4,12,32,0.18) 40%, rgba(2,8,22,0.42) 100%);
+      pointer-events: none;
+    }
+    .moon-glow {
+      position: absolute;
+      top: 6%;
+      left: 50%;
+      width: min(28vw, 280px);
+      height: min(28vw, 280px);
+      transform: translateX(-50%);
+      background: radial-gradient(circle, rgba(180,230,255,0.28) 0%, rgba(80,150,220,0.08) 45%, transparent 70%);
+      pointer-events: none;
+      animation: moonPulse 5s ease-in-out infinite;
+    }
+    canvas.snow {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .ui {
+      position: relative;
+      z-index: 6;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 3.2vh 4vw 5vh;
+    }
+    .logo {
+      width: min(62vw, 860px);
+      max-width: 94vw;
+      height: auto;
+      filter: drop-shadow(0 8px 18px rgba(0,0,0,0.55));
+      user-select: none;
+      pointer-events: none;
+    }
+    .menu-wrap {
+      margin-top: auto;
+      margin-bottom: 8vh;
+      width: min(420px, 78vw);
+      background: var(--panel);
+      border: 2px solid var(--border);
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.4), 0 12px 40px rgba(0,0,0,0.45), inset 0 0 40px rgba(70,170,255,0.08);
+      border-radius: 10px;
+      padding: 18px 16px;
+      backdrop-filter: blur(2px);
+    }
+    .menu {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item {
+      position: relative;
+      width: 100%;
+      appearance: none;
+      border: 2px solid transparent;
+      background: transparent;
+      color: #d7ecff;
+      font-family: "Bangers", "Russo One", sans-serif;
+      font-size: clamp(1.35rem, 3.2vw, 2.05rem);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 10px 42px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, color 0.18s ease, border-color 0.18s ease, text-shadow 0.18s ease, background 0.18s ease;
+    }
+    .item .arrow {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%) scale(0.6);
+      opacity: 0;
+      color: var(--ice);
+      font-size: 1.1em;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .item.selected {
+      color: var(--ice-hot);
+      border-color: var(--ice);
+      background: rgba(40, 140, 210, 0.22);
+      transform: scale(1.05) translateX(4px);
+      text-shadow: 0 0 10px rgba(126,246,255,0.85), 0 0 22px rgba(80,200,255,0.45);
+      box-shadow: 0 0 16px rgba(90,220,255,0.35);
+    }
+    .item.selected .arrow {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+      animation: arrowPulse 0.9s ease-in-out infinite;
+    }
+    .item:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+    .hint {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: rgba(210,230,255,0.7);
+      font-family: "Russo One", sans-serif;
+    }
+    .screen, .modal {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(2, 8, 22, 0.55);
+    }
+    .ui.hidden { display: none !important; }
+    .screen.active, .modal.active { display: flex; }
+    #selectScreen {
+      display: none;
+      z-index: 8;
+      background: #081018;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+    #selectScreen.active { display: flex; flex-direction: column; }
+    .hall {
+      position: absolute; inset: 0;
+      background: url("./hall.jpg") center / cover no-repeat;
+    }
+    .hall-shade {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(20,10,8,.42) 0%, rgba(12,8,6,.18) 42%, rgba(12,8,8,.62) 100%);
+      pointer-events: none;
+    }
+    .sel-ui {
+      position: relative; z-index: 2;
+      height: 100%; width: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr auto auto;
+      padding: clamp(8px, 1.4vmin, 18px) clamp(14px, 2.2vmin, 32px) clamp(10px, 1.6vmin, 20px);
+      gap: clamp(6px, 1.1vmin, 14px);
+    }
+    .sel-top { display: block; }
+    .sel-title {
+      text-align: center;
+      font-family: Teko, Bangers, sans-serif;
+      font-weight: 700;
+      letter-spacing: .16em;
+      font-size: clamp(1.8rem, 4.2vmin + 1vw, 3.6rem);
+      color: #fff;
+      text-shadow: 0 3px 0 #1a0a08, 0 8px 18px rgba(0,0,0,.45);
+    }
+    .sel-mid {
+      display: grid;
+      grid-template-columns: minmax(210px, 24%) minmax(0, 1fr) minmax(220px, 26%);
+      gap: clamp(10px, 1.6vmin, 22px);
+      min-height: 0;
+      align-items: center;
+    }
+    .fight-card, .bio-card {
+      position: relative;
+      align-self: center;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.16), transparent 42%),
+        color-mix(in srgb, var(--accent, #d62828) 78%, #2a140e);
+      border: 4px solid #1a1008;
+      border-radius: 18px 6px 20px 8px;
+      padding: clamp(14px, 1.9vmin, 28px) clamp(14px, 1.8vmin, 24px);
+      max-height: min(56vh, 620px);
+      overflow: hidden;
+      box-shadow: 0 8px 0 #1a1008, 0 14px 22px rgba(0,0,0,.28);
+      transform: rotate(-0.6deg);
+    }
+    .bio-card { transform: rotate(0.7deg); }
+    .fight-card::before, .bio-card::before, .fight-card::after, .bio-card::after { display:none; }
+    .panel-kicker {
+      font-family: Bangers, Teko, sans-serif;
+      font-size: clamp(.85rem, 1.4vmin, 1.15rem);
+      letter-spacing: .12em;
+      color: #fff;
+      margin-bottom: .35em;
+      text-shadow: 2px 2px 0 #1a1008;
+    }
+    .style-title {
+      font-family: Bangers, Teko, sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.5rem, 3.2vmin, 2.6rem);
+      letter-spacing: .04em;
+      color: #fff;
+      line-height: 1;
+      margin-bottom: .4em;
+    }
+    .fight-copy {
+      font-family: Outfit, sans-serif;
+      font-size: clamp(.95rem, 1.55vmin, 1.28rem);
+      line-height: 1.5;
+      color: #fff4ea;
+    }
+    .bio-name {
+      font-family: Bangers, Teko, sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.7rem, 3.4vmin, 2.8rem);
+      color: #fff;
+      letter-spacing: .03em;
+      line-height: 1;
+    }
+    .bio-sub {
+      font-family: Outfit, sans-serif;
+      font-size: clamp(.72rem, 1.15vmin, .95rem);
+      letter-spacing: .14em;
+      color: #fff8c8;
+      text-shadow: 0 1px 0 #1a1008, 0 0 8px rgba(0,0,0,.45);
+      margin: .4em 0 .55em;
+    }
+    .bio-story {
+      font-family: Outfit, sans-serif;
+      font-size: clamp(.95rem, 1.55vmin, 1.28rem);
+      line-height: 1.55;
+      color: #fff4ea;
+    }
+    .hero-wrap {
+      position: relative;
+      display: flex; align-items: flex-end; justify-content: center;
+      min-height: 0;
+    }
+    .sel-empty {
+      align-self: center;
+      font-family: Bangers, sans-serif;
+      letter-spacing: .16em;
+      font-size: clamp(1.4rem, 3vw, 2.2rem);
+      color: var(--ice);
+      text-shadow: 0 3px 12px #000;
+      text-align: center;
+    }
+    .hero-glow {
+      position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%);
+      width: 42%; height: 28%;
+      background: radial-gradient(ellipse, color-mix(in srgb, var(--accent, #7ef6ff) 55%, transparent), transparent 70%);
+      filter: blur(6px); pointer-events: none;
+    }
+    .hero {
+      position: relative;
+      height: clamp(300px, 58vmin, 760px);
+      max-width: min(42vw, 680px);
+      width: auto;
+      object-fit: contain;
+      transform-origin: 50% 100%;
+      filter: drop-shadow(0 12px 18px rgba(0,0,0,.55));
+    }
+    .hero-wrap.enter-cartman { animation: enterCartman .6s cubic-bezier(.2,.8,.2,1) both; }
+    .hero-wrap.enter-stan { animation: enterStan .58s cubic-bezier(.22,.8,.2,1) both; }
+    .hero-wrap.enter-kyle { animation: enterKyle .52s cubic-bezier(.18,.85,.2,1) both; }
+    .hero-wrap.enter-kenny { animation: enterKenny .55s cubic-bezier(.15,.9,.2,1) both; }
+    .hero-wrap.enter-butters { animation: enterButters .65s cubic-bezier(.34,1.4,.4,1) both; }
+    .hero-wrap.idle { animation: idleBreath 2.8s ease-in-out infinite; }
+    @keyframes enterCartman { from { opacity:0; transform: translateX(-48px) scale(.92);} 60%{ transform: translateX(6px) scale(1.04);} to { opacity:1; transform:none;} }
+    @keyframes enterStan { from { opacity:0; transform: translateY(28px);} to { opacity:1; transform:none;} }
+    @keyframes enterKyle { from { opacity:0; transform: translate(-32px,-18px) rotate(-4deg);} to { opacity:1; transform:none;} }
+    @keyframes enterKenny { from { opacity:0; transform: translateX(-56px) scale(.92);} to { opacity:1; transform:none;} }
+    @keyframes enterButters { 0%{opacity:0; transform: translateY(-30px) rotate(-6deg);} 55%{ transform: translateY(10px) rotate(3deg);} 100%{opacity:1; transform:none;} }
+    @keyframes idleBreath { 0%,100%{ transform: translateY(0) scale(1);} 50%{ transform: translateY(-4px) scale(1.012);} }
+    .cname, .story { display:none; }
+    .cards {
+      display: flex; gap: clamp(8px, 1.2vmin, 16px); justify-content: center;
+      overflow-x: auto; padding: 4px 2px 8px;
+    }
+    .card {
+      flex: 0 0 clamp(108px, 13vmin, 176px);
+      background: rgba(18,12,10,.82);
+      border: 3px solid #1a1008;
+      border-radius: 10px;
+      padding: 6px 6px 8px;
+      cursor: pointer; color: #fff;
+      font-family: Bangers, sans-serif;
+      letter-spacing: .04em;
+      display: block;
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .card img { width: 100%; height: clamp(72px, 10vmin, 120px); object-fit: cover; border-radius: 6px; display:block; }
+    .card span { display:block; text-align:center; margin-top: 6px; font-size: clamp(.9rem, 1.7vmin, 1.25rem); }
+    .card:hover { transform: translateY(-3px); }
+    .card.on {
+      transform: scale(1.08);
+      border-color: var(--accent, #fff);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--accent, #fff) 45%, transparent);
+    }
+    .sel-nav {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .nav-btn {
+      font-family: Teko, Bangers, sans-serif;
+      font-weight: 700;
+      letter-spacing: .14em;
+      font-size: clamp(1.25rem, 2.4vmin, 1.9rem);
+      padding: clamp(10px, 1.3vmin, 16px) clamp(22px, 2.6vmin, 40px);
+      border: 2px solid #f4d35e;
+      background: #f4c430;
+      color: #1a1204;
+      clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+      cursor: pointer;
+      transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+    }
+    .nav-btn:hover { filter: brightness(1.08); box-shadow: 0 0 16px rgba(244,195,48,.55); }
+    .nav-btn.primary {
+      background: #e11d2e;
+      color: #fff;
+      border-color: #ff6b78;
+      font-size: clamp(1.35rem, 2.6vmin, 2.05rem);
+      padding: clamp(12px, 1.5vmin, 18px) clamp(26px, 3vmin, 44px);
+      box-shadow: 0 0 18px rgba(225,29,46,.45);
+    }
+    .nav-btn.primary:hover { filter: brightness(1.1); box-shadow: 0 0 22px rgba(255,70,80,.7); }
+    .nav-btn.primary:active { transform: translateY(2px) scale(.98); }
+    @media (max-width: 900px) {
+      .sel-mid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
+      .hero-wrap { grid-column: 1 / -1; order: -1; }
+      .hero { height: 38vh; max-width: 70vw; }
+    }
+    .panel {
+      width: min(480px, 88vw);
+      background: rgba(6, 18, 42, 0.92);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 26px 22px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .panel h1, .panel h2 {
+      font-family: "Bangers", sans-serif;
+      letter-spacing: 0.08em;
+      color: var(--ice);
+      text-align: center;
+      font-size: 2rem;
+      margin-bottom: 12px;
+    }
+    .panel p {
+      text-align: center;
+      line-height: 1.5;
+      color: #d7ecff;
+      margin-bottom: 18px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 14px 0;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+    }
+    input[type="range"] { width: 55%; accent-color: var(--ice); }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .back {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      font-family: "Bangers", sans-serif;
+      letter-spacing: 0.14em;
+      font-size: 1.3rem;
+      padding: 10px;
+      color: var(--navy);
+      background: var(--ice);
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .back:hover { filter: brightness(1.08); }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes moonPulse { 0%,100% { opacity: 0.7 } 50% { opacity: 1 } }
+    @keyframes idleDrift { from { transform: scale(1.04) translateX(0) } to { transform: scale(1.04) translateX(-0.6%) } }
+    @keyframes arrowPulse { 0%,100% { left: 10px } 50% { left: 16px } }
+    @media (prefers-reduced-motion: reduce) {
+      .bg, .moon-glow, .item.selected .arrow, .stage { animation: none; }
+    }
+    @media (max-width: 700px) {
+      .logo { width: min(88vw, 720px); }
+      .menu-wrap { margin-bottom: 4vh; }
+      .item { font-size: 1.35rem; padding: 8px 36px; }
+    }
+    #vsScreen {
+      display: none;
+      z-index: 12;
+      background: #120c08 url("./vs-bg.jpg") center / cover no-repeat;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+    #vsScreen.active { display: flex; }
+    .vs-ui {
+      position: relative; z-index: 2;
+      height: 100%; width: 100%;
+      overflow: hidden;
+    }
+    .vs-sign {
+      position: absolute;
+      top: 0; left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      display: block;
+      height: clamp(140px, 28vmin, 320px);
+      width: auto;
+      max-width: min(72vw, 780px);
+      object-fit: contain;
+      object-position: top center;
+      filter: drop-shadow(0 10px 12px rgba(0,0,0,.4));
+      pointer-events: none;
+    }
+    .vs-fighter {
+      position: relative;
+      z-index: 3;
+      height: clamp(340px, 64vmin, 780px);
+      max-height: calc(100dvh - 12.5rem);
+      max-width: min(36vw, 560px);
+      width: auto;
+      object-fit: contain;
+      object-position: bottom center;
+      transform-origin: 50% 100%;
+    }
+    .vs-pose {
+      position: absolute;
+      bottom: clamp(6.2rem, 13vmin, 9.2rem);
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .vs-pose.left { left: clamp(4vw, 7vw, 9vw); }
+    .vs-pose.right { right: clamp(4vw, 7vw, 9vw); }
+    .vs-shadow {
+      position: absolute;
+      left: 50%;
+      bottom: 2%;
+      z-index: 1;
+      width: 72%;
+      height: 9%;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at center, rgba(28,42,58,.42) 0%, rgba(28,42,58,.18) 48%, transparent 72%);
+      pointer-events: none;
+    }
+    .vs-plate {
+      position: relative;
+      z-index: 4;
+      margin: 0 0 .35em;
+      font-family: "Teko", "Russo One", sans-serif;
+      font-weight: 700;
+      font-size: clamp(1.55rem, 3.8vmin, 2.55rem);
+      letter-spacing: .12em;
+      color: #fff8e8;
+      border: 4px solid #1a1008;
+      border-radius: 10px;
+      padding: .08em .85em .02em;
+      text-shadow: 2px 2px 0 #1a1008;
+      box-shadow: 0 5px 0 #1a1008, 0 8px 10px rgba(0,0,0,.28);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .vs-plate.left { background: #9a2418; }
+    .vs-plate.right { background: #1f8a3c; }
+    .vs-pose.from-left { animation: vsSlideL .55s cubic-bezier(.2,.8,.2,1) both; }
+    .vs-pose.from-right { animation: vsSlideR .55s cubic-bezier(.2,.8,.2,1) both; }
+    .vs-pose.idle { animation: vsBreath 2.6s ease-in-out infinite; }
+    @keyframes vsSlideL { from { opacity:0; transform: translateX(-18vw); } to { opacity:1; transform:none; } }
+    @keyframes vsSlideR { from { opacity:0; transform: translateX(18vw); } to { opacity:1; transform:none; } }
+    @keyframes vsBreath { 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-5px); } }
+    .vs-mid {
+      position: absolute;
+      left: 50%; top: 52%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .vs-burst {
+      position: absolute; inset: 8%;
+      background: radial-gradient(circle, rgba(255,220,80,.45), transparent 68%);
+      filter: blur(8px);
+      animation: vsBurst .5s ease-out both;
+      pointer-events: none;
+    }
+    .vs-mark {
+      position: relative;
+      height: clamp(180px, 36vmin, 420px);
+      width: auto;
+      max-width: min(38vw, 480px);
+      object-fit: contain;
+      animation: vsPop .48s cubic-bezier(.12,1.4,.3,1) .12s both;
+      filter: drop-shadow(0 10px 12px rgba(0,0,0,.45));
+      background: transparent;
+    }
+    @keyframes vsPop { from { opacity:0; transform: scale(.2) rotate(-12deg); } 70% { transform: scale(1.12) rotate(4deg); } to { opacity:1; transform:none; } }
+    @keyframes vsBurst { from { opacity:0; transform: scale(.4); } to { opacity:1; transform: scale(1); } }
+    .vs-nav {
+      position: absolute;
+      left: 0; right: 0; bottom: clamp(14px, 2.4vmin, 28px);
+      z-index: 7;
+      display: flex;
+      justify-content: center;
+    }
+    .vs-start {
+      font-family: Bangers, sans-serif;
+      letter-spacing: .12em;
+      font-size: clamp(1.7rem, 4.2vmin, 3.1rem);
+      color: #fff;
+      background: linear-gradient(#ff4a32, #c41218);
+      border: 5px solid #1a1008;
+      border-radius: 18px;
+      padding: .28em 1.5em .22em;
+      min-width: min(62vw, 460px);
+      cursor: pointer;
+      box-shadow: 0 8px 0 #1a1008, 0 14px 16px rgba(0,0,0,.32);
+      transition: transform .12s ease, filter .12s ease, box-shadow .12s ease;
+    }
+    .vs-start:hover { transform: translateY(-4px); filter: brightness(1.1); box-shadow: 0 12px 0 #1a1008, 0 18px 18px rgba(0,0,0,.34); }
+    .vs-start:active { transform: translateY(5px); filter: brightness(.96); box-shadow: 0 3px 0 #1a1008, 0 6px 8px rgba(0,0,0,.28); }
+    @media (prefers-reduced-motion: reduce) {
+      .vs-fighter, .vs-mark, .vs-burst { animation: none !important; }
+    }
+
+  </style>
+  <link rel="stylesheet" href="./game.css" />
+</head>
+<body>
+  <div class="stage" id="stage">
+    <div class="bg" role="img" aria-label="Snowy nighttime South Park street with Cartman on the left and Kenny on the right"></div>
+    <div class="overlay"></div>
+    <div class="moon-glow"></div>
+    <canvas class="snow" id="snow"></canvas>
+    <div class="ui" id="mainUI">
+      <img class="logo" src="./logo.webp" alt="South Park FingersBrawl title logo" fetchpriority="high" decoding="async" />
+      <div class="menu-wrap">
+        <div class="menu" role="menu" aria-label="Main menu">
+          <button class="item selected" data-action="single" role="menuitem"><span class="arrow">▶</span>SINGLE PLAYER</button>
+          <button class="item" data-action="multi" role="menuitem"><span class="arrow">▶</span>MULTIPLAYER</button>
+          <button class="item" data-action="settings" role="menuitem"><span class="arrow">▶</span>SETTINGS</button>
+          <button class="item" data-action="about" role="menuitem"><span class="arrow">▶</span>ABOUT</button>
+        </div>
+        <div class="hint">↑ ↓ SELECT  ·  ENTER CONFIRM  ·  ESC BACK</div>
+      </div>
+    </div>
+
+    <div class="screen" id="selectScreen" aria-hidden="true">
+      <div class="hall" aria-hidden="true"></div>
+      <div class="hall-shade"></div>
+      <div class="sel-ui">
+        <div class="sel-top">
+          <div class="sel-title">SELECT YOUR FIGHTER</div>
+        </div>
+        <div class="sel-mid">
+          <aside class="fight-card" id="leftPanel">
+            <div class="panel-kicker">HOW THEY FIGHT</div>
+            <div class="style-title" id="styleTitle"></div>
+            <p class="fight-copy" id="fightCopy"></p>
+          </aside>
+          <div class="hero-wrap" id="heroWrap">
+            <div class="hero-glow" id="heroGlow"></div>
+            <canvas class="hero" id="hero" width="640" height="820" hidden></canvas>
+            <div class="sel-empty" id="selEmpty" hidden>SELECT YOUR CHARACTER</div>
+          </div>
+          <aside class="bio-card" id="rightPanel">
+            <div class="panel-kicker">CHARACTER BIO</div>
+            <div class="bio-name" id="cname"></div>
+            <div class="bio-sub" id="bioSub"></div>
+            <p class="bio-story" id="story"></p>
+          </aside>
+        </div>
+        <div class="cards" id="cards" role="listbox" aria-label="Fighters"></div>
+        <div class="sel-nav">
+          <button class="nav-btn" id="selBack" type="button">BACK</button>
+          <button class="nav-btn primary" id="selConfirm" type="button">CONFIRM CHARACTER</button>
+        </div>
+      </div>
+    </div>
+    <div class="screen" id="vsScreen" aria-hidden="true">
+      <div class="vs-ui">
+        <img class="vs-sign" src="./round-sign.webp" alt="3-Round Match" />
+        <div class="vs-pose left" id="vsOppPose">
+          <div class="vs-plate left" id="vsOppName"></div>
+          <span class="vs-shadow" aria-hidden="true"></span>
+          <img class="vs-fighter" id="vsOppImg" alt="Opponent fighter" />
+        </div>
+        <div class="vs-pose right" id="vsPlyPose">
+          <div class="vs-plate right" id="vsPlyName">YOU</div>
+          <span class="vs-shadow" aria-hidden="true"></span>
+          <img class="vs-fighter" id="vsPlyImg" alt="Your fighter" />
+        </div>
+        <div class="vs-mid">
+          <div class="vs-burst" aria-hidden="true"></div>
+          <img class="vs-mark" src="./vs.webp" alt="VS" />
+        </div>
+        <div class="vs-nav">
+          <button class="vs-start" id="vsStart" type="button">START MATCH</button>
+        </div>
+      </div>
+    </div>
+        <div class="screen" id="opponent" aria-hidden="true">
+      <div class="panel">
+        <h1>FIGHT ARENA</h1>
+        <p id="arenaCopy">The match is loading.</p>
+        <button class="back" data-close="opponent">BACK</button>
+      </div>
+    </div>
+    <div class="screen" id="multi" aria-hidden="true"></div>
+    <div class="modal" id="settings" aria-hidden="true">
+      <div class="panel" role="dialog" aria-labelledby="setTitle">
+        <h2 id="setTitle">SETTINGS</h2>
+        <label class="row">MUSIC VOLUME
+          <input type="range" id="music" min="0" max="100" value="70" />
+        </label>
+        <label class="row">SOUND EFFECTS
+          <input type="range" id="sfx" min="0" max="100" value="85" />
+        </label>
+        <label class="row">FULLSCREEN
+          <span class="toggle"><input type="checkbox" id="fs" /> ON</span>
+        </label>
+        <button class="back" data-close="settings">BACK</button>
+      </div>
+    </div>
+    <div class="modal" id="about" aria-hidden="true">
+      <div class="panel" role="dialog" aria-labelledby="aboutTitle">
+        <h2 id="aboutTitle">SOUTH PARK FINGERSBRAWL</h2>
+        <p>A cartoon typing-fighting game where your typing speed and accuracy determine your attacks.</p>
+        <button class="back" data-close="about">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BOOT ================= -->
+  <div id="boot"><img src="./logo.webp" alt="South Park FingersBrawl" /><div class="bar"><i></i></div><div class="press">PRESS ANY KEY TO START</div></div>
+
+  <!-- ================= ONLINE READY ================= -->
+  <div class="screen" id="readyScreen" aria-hidden="true"></div>
+
+  <!-- ================= FIGHT SCREEN ================= -->
+  <div id="fight" aria-hidden="true">
+    <div class="f-arena" id="fArena">
+      <div class="f-cam" id="fCam">
+        <div class="f-bg"></div>
+        <div class="fighter flip" id="fOpp"><span class="shadow"></span><img alt="Opponent" /><span class="tele-mark">!</span><div class="bubble"></div></div>
+        <div class="fighter" id="fPly"><span class="shadow"></span><img alt="You" /><span class="tele-mark">!</span><div class="bubble"></div></div>
+        <div id="fFx"></div>
+      </div>
+      <div class="f-vignette" id="fVig"></div>
+      <div class="f-speed" id="fSpeed"></div>
+      <div class="f-flash" id="fFlash"></div>
+      <div class="f-hud" id="fHud">
+        <div class="hp left" id="hpOpp"><i class="lag"></i><i class="fill"></i></div>
+        <div class="hp right" id="hpPly"><i class="lag"></i><i class="fill"></i></div>
+        <div class="hud-center"><div class="hud-round" id="hudRound">ROUND 1</div><div class="hud-timer" id="hudTimer">30</div></div>
+        <div class="hud-name left"><img id="nmOppImg" alt="" /><span id="nmOpp">OPPONENT</span><span class="pips" id="pipsOpp"><b></b><b></b></span></div>
+        <div class="hud-name right"><img id="nmPlyImg" alt="" /><span id="nmPly">YOU</span><span class="pips" id="pipsPly"><b></b><b></b></span></div>
+        <div class="sp-meter left" id="spL" title="Special meter"><i></i></div>
+        <div class="sp-meter right" id="spR" title="Special meter"><i></i></div>
+      </div>
+      <div class="namecard left" id="ncL"></div>
+      <div class="namecard right" id="ncR"></div>
+      <div class="f-cutin" id="fCutin"><div class="band"><img id="cutImg" alt="" /><div class="cut-txt"><small>SPECIAL MOVE</small><b id="cutName"></b></div></div></div>
+      <div class="f-banner" id="fBanner"><div class="burst"></div><div class="txt"><span class="big" id="bnBig"></span><span class="sub" id="bnSub"></span></div></div>
+    </div>
+    <div class="f-panel" id="fPanel">
+      <div class="f-frame">
+        <div class="f-stats">
+          <div class="f-stat"><small>WPM</small><b id="stWpm">0</b></div>
+          <div class="f-stat"><small>ACCURACY</small><b id="stAcc">100%</b></div>
+          <div class="f-stat"><small>WORDS</small><b id="stWords">0</b></div>
+        </div>
+        <div class="f-center">
+          <div class="f-label" id="fLabel">TYPE TO FIGHT</div>
+          <div class="f-ticker off" id="fTicker"><div class="f-tape" id="fTape"></div></div>
+          <input id="fKbd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type here" style="position:absolute;opacity:0;width:1px;height:1px;left:50%;bottom:0;border:0;padding:0" />
+        </div>
+        <div class="f-right">
+          <div class="f-combo" id="fCombo"><small>COMBO</small><b id="fComboN">0</b></div>
+          <div class="f-guard" title="Guard meter"><i id="fGuard"></i></div>
+          <div class="f-hint">HOLD ↓ TO BLOCK<br>ESC PAUSE</div>
+        </div>
+      </div>
+    </div>
+    <div class="f-dim" id="fDim"></div>
+    <div class="f-card" id="fCard" role="dialog" aria-live="polite"></div>
+    <div class="f-loading" id="fLoading">
+      <img class="ld-art l" id="ldL" alt="" /><img class="ld-art r" id="ldR" alt="" />
+      <div class="ld-name l" id="ldNameL"></div><div class="ld-name r" id="ldNameR"></div>
+      <img class="ld-vs" src="./vs.webp" alt="VS" />
+      <div class="ld-bottom"><div class="ld-tip" id="ldTip"></div><div class="ld-bar"><i id="ldBar"></i></div><div class="ld-status" id="ldStatus">LOADING</div></div>
+    </div>
+  </div>
+  <script>
+    const items = [...document.querySelectorAll(".item")];
+    let index = 0;
+    let overlayOpen = false;
+    let onSelect = false;
+    let ci = -1;
+    const CHARS = [
+      { id:"kenny", short:"KENNY", name:"KENNY MCCORMICK", style:"SPEED DEMON", bioSub:"Unpredictable speedster",
+        look:"Orange hooded parka covering most of his face, only the eyes visible.",
+        accent:"#e67a22", tile:"#e67a22", enter:"enter-kenny", full:"./full1.webp", thumb:"./thumb1.webp",
+        poses:["./1_1.webp","./1_2.webp"],
+        fight:"Kenny attacks quickly and builds combos through rapid typing. His unpredictable rhythm makes him difficult to keep up with.",
+        story:"Kenny joined FingersBrawl because the prize money could finally buy something that would last. Nobody knows how he types so quickly. Some say he has a secret technique. Others think he just presses every key at once and somehow survives." },
+      { id:"butters", short:"BUTTERS", name:"BUTTERS STOTCH", style:"LUCKY CHAOS", bioSub:"Unlikely wild card",
+        look:"Blond spiky hair, yellow shirt, blue pants, and green shoes.",
+        accent:"#e6c200", tile:"#f0d12a", enter:"enter-butters", full:"./full2.webp", thumb:"./thumb2.webp",
+        poses:["./2_1.webp","./2_2.webp"],
+        fight:"Butters may seem harmless, but his unpredictable bursts can turn a match around.",
+        story:"Butters signed up because he thought FingersBrawl was a typing club with snacks. After accidentally winning a practice match, he became the tournament's most unpredictable competitor. He does not know his own strategy, and that is what makes him dangerous." },
+      { id:"kyle", short:"KYLE", name:"KYLE BROFLOVSKI", style:"PRECISION FIGHTER", bioSub:"Accuracy first",
+        look:"Bright green ushanka, orange jacket, green mittens, and dark pants.",
+        accent:"#2fa35a", tile:"#2fa35a", enter:"enter-kyle", full:"./full3.webp", thumb:"./thumb3.webp",
+        poses:["./3_1.webp","./3_2.webp"],
+        fight:"Kyle rewards accurate typing. Consistent accuracy helps him build stronger combos.",
+        story:"Kyle entered FingersBrawl to prove that actual skill beats Cartman's claims of being a typing genius. He practices every word and every combo until it is perfect. His motto is simple: accuracy first, then destroy your opponent." },
+      { id:"cartman", short:"CARTMAN", name:"ERIC CARTMAN", style:"HEAVY HITTER", bioSub:"Slow powerhouse",
+        look:"Blue-green hat, red jacket, and yellow mittens.",
+        accent:"#d62828", tile:"#d62828", enter:"enter-cartman", full:"./full4.webp", thumb:"./thumb4.webp",
+        poses:["./4_1.webp","./4_2.webp"],
+        fight:"Cartman delivers powerful attacks but moves at a slower pace. Watch out for his high-impact combos.",
+        story:"Cartman entered FingersBrawl because he heard the winner gets unlimited Cheesy Poofs and the right to ban everyone else from the computer lab. He claims his typing technique was invented by the military, but it mostly involves smashing keys and blaming the keyboard." },
+      { id:"stan", short:"STAN", name:"STAN MARSH", style:"BALANCED FIGHTER", bioSub:"Steady all-rounder",
+        look:"Blue and red winter hat, brown jacket, blue pants, and red mittens.",
+        accent:"#2d6fbf", tile:"#2d6fbf", enter:"enter-stan", full:"./full5.webp", thumb:"./thumb5.webp",
+        poses:["./5_1.webp","./5_2.webp"],
+        fight:"Stan has a steady, reliable fighting style. He is a great choice for players who want a balanced match.",
+        story:"Stan joined FingersBrawl after realizing that everyone in town was taking the tournament way too seriously. He just wants to settle things fairly, get through the matches, and avoid another ridiculous disaster. His typing style is steady, balanced, and surprisingly effective." }
+    ];
+    const cardsEl = document.getElementById("cards");
+    const hero = document.getElementById("hero");
+    const heroWrap = document.getElementById("heroWrap");
+    const heroCache = {};
+    let pickGen = 0;
+    CHARS.forEach((c,i)=>{
+      const b=document.createElement("button");
+      b.className="card";
+      b.type="button"; b.role="option";
+      b.style.setProperty("--tile", c.tile || c.accent);
+      const img=document.createElement("img"); img.src=c.thumb; img.alt=c.name;
+      const sp=document.createElement("span"); sp.textContent=c.short;
+      b.appendChild(img); b.appendChild(sp);
+      b.addEventListener("click", ()=> pick(i));
+      cardsEl.appendChild(b);
+    });
+    function paintHero(im){
+      const ctx=hero.getContext("2d");
+      if (hero.width!==im.naturalWidth || hero.height!==im.naturalHeight){
+        hero.width=im.naturalWidth; hero.height=im.naturalHeight;
+      }
+      ctx.clearRect(0,0,hero.width,hero.height);
+      ctx.drawImage(im,0,0);
+    }
+    function playEnter(c, gen){
+      heroWrap.onanimationend=null;
+      heroWrap.classList.remove("idle");
+      CHARS.forEach(ch=>heroWrap.classList.remove(ch.enter));
+      heroWrap.style.animation="none";
+      void heroWrap.offsetWidth;
+      heroWrap.style.animation="";
+      heroWrap.classList.add(c.enter);
+      heroWrap.onanimationend=function(ev){
+        if (gen!==pickGen || ev.target!==heroWrap) return;
+        heroWrap.classList.remove(c.enter);
+        heroWrap.classList.add("idle");
+      };
+    }
+    function pick(i){
+      if (i===ci) return;
+      ci=i; const c=CHARS[i]; const gen=++pickGen;
+      document.querySelectorAll(".card").forEach((el,n)=>el.classList.toggle("on", n===i));
+      document.getElementById("selectScreen").style.setProperty("--accent", c.accent);
+      document.getElementById("styleTitle").textContent=c.style;
+      document.getElementById("fightCopy").textContent=c.fight;
+      document.getElementById("cname").textContent=c.name;
+      document.getElementById("bioSub").textContent=c.bioSub.toUpperCase();
+      document.getElementById("story").textContent=c.story;
+      window.FBSelect && window.FBSelect(i);
+      document.getElementById("selEmpty").hidden=true;
+      hero.hidden=false;
+      const cached=heroCache[c.full];
+      if (cached && cached.complete && cached.naturalWidth){
+        paintHero(cached);
+        playEnter(c, gen);
+        return;
+      }
+      const im=new Image();
+      heroCache[c.full]=im;
+      im.onload=function(){ if (gen!==pickGen) return; paintHero(im); playEnter(c, gen); };
+      im.src=c.full;
+    }
+    function openSelect(){
+      overlayOpen=true; onSelect=true; ci=-1;
+      const el=document.getElementById("selectScreen");
+      el.classList.add("active"); el.setAttribute("aria-hidden","false");
+      CHARS.forEach((c)=>{ const im=new Image(); im.src=c.thumb; const im2=new Image(); im2.src=c.full; });
+      pick(0);
+    }
+    function closeSelect(){
+      onSelect=false;
+      document.getElementById("selectScreen").classList.remove("active");
+      document.getElementById("selectScreen").setAttribute("aria-hidden","true");
+      closeOverlays();
+    }
+    document.getElementById("selBack").addEventListener("click", closeSelect);
+    let onVs=false;
+    let matchup=null;
+    function pickPose(c){
+      const arr=c.poses||[c.full];
+      return arr[Math.floor(Math.random()*arr.length)];
+    }
+    function setFighter(img, poseEl, src, side){
+      poseEl.classList.remove("from-left","from-right","idle");
+      img.onload=function(){
+        void poseEl.offsetWidth;
+        poseEl.classList.add(side==="left"?"from-left":"from-right");
+        poseEl.onanimationend=function(){
+          poseEl.classList.remove("from-left","from-right");
+          poseEl.classList.add("idle");
+        };
+      };
+      img.src=src;
+    }
+    function openVs(){
+      if (ci<0) return;
+      const player=CHARS[ci];
+      const others=CHARS.filter((_,n)=>n!==ci);
+      const opp=others[Math.floor(Math.random()*others.length)];
+      matchup={ player, opp, pPose:pickPose(player), oPose:pickPose(opp) };
+      onSelect=false; onVs=true; overlayOpen=true;
+      document.getElementById("mainUI").classList.add("hidden");
+      document.getElementById("selectScreen").classList.remove("active");
+      document.getElementById("selectScreen").setAttribute("aria-hidden","true");
+      const el=document.getElementById("vsScreen");
+      el.classList.add("active"); el.setAttribute("aria-hidden","false");
+      document.getElementById("vsOppName").textContent=opp.short;
+      document.getElementById("vsPlyName").textContent="YOU";
+      setFighter(document.getElementById("vsOppImg"), document.getElementById("vsOppPose"), matchup.oPose, "left");
+      setFighter(document.getElementById("vsPlyImg"), document.getElementById("vsPlyPose"), matchup.pPose, "right");
+      window.FBNav.preload(CHARS.indexOf(player)+1, CHARS.indexOf(opp)+1);
+    }
+    function closeVsToSelect(){
+      onVs=false;
+      document.getElementById("vsScreen").classList.remove("active");
+      document.getElementById("vsScreen").setAttribute("aria-hidden","true");
+      document.getElementById("mainUI").classList.remove("hidden");
+      overlayOpen=true; onSelect=true;
+      const el=document.getElementById("selectScreen");
+      el.classList.add("active"); el.setAttribute("aria-hidden","false");
+    }
+    document.getElementById("selConfirm").addEventListener("click", ()=>{
+      if (ci < 0) return;
+      if (window.MP && window.MP.active){ onSelect=false; window.MP.pickChar(ci+1); return; }
+      openVs();
+    });
+    document.getElementById("vsStart").addEventListener("click", ()=>{
+      if (!matchup) return;
+      onVs=false;
+      document.getElementById("vsScreen").classList.remove("active");
+      document.getElementById("vsScreen").setAttribute("aria-hidden","true");
+      window.FB.startMatch(CHARS.indexOf(matchup.player)+1, CHARS.indexOf(matchup.opp)+1, {mode:'cpu'});
+    });
+    // called by the fight engine when the player leaves a finished match
+    window.FBNav = {
+      toSelect(){
+        document.getElementById("mainUI").classList.remove("hidden");
+        overlayOpen=true; onSelect=true;
+        const el=document.getElementById("selectScreen");
+        el.classList.add("active"); el.setAttribute("aria-hidden","false");
+      },
+      toMenu(){
+        onSelect=false; onVs=false;
+        document.getElementById("mainUI").classList.remove("hidden");
+        closeOverlays();
+      },
+      preload(a,b){ window.FB && window.FB.preload(a,b); },
+      overlay(v){ overlayOpen=v; }
+    };
+    function select(i) {
+      index = (i + items.length) % items.length;
+      items.forEach((el, n) => el.classList.toggle("selected", n === index));
+    }
+    function openOverlay(id) {
+      overlayOpen = true;
+      const el = document.getElementById(id);
+      el.classList.add("active");
+      el.setAttribute("aria-hidden", "false");
+      const back = el.querySelector(".back");
+      if (back) back.focus();
+    }
+    function closeOverlays() {
+      overlayOpen = false;
+      document.querySelectorAll(".screen, .modal").forEach((el) => {
+        el.classList.remove("active");
+        el.setAttribute("aria-hidden", "true");
+      });
+      items[index].focus();
+    }
+    function activate() {
+      const action = items[index].dataset.action;
+      if (action === "single") openSelect();
+      if (action === "multi") { window.MP.openLobby(); }
+      if (action === "settings") openOverlay("settings");
+      if (action === "about") openOverlay("about");
+    }
+    items.forEach((el, i) => {
+      el.addEventListener("mouseenter", () => select(i));
+      el.addEventListener("click", () => { select(i); activate(); });
+    });
+    document.querySelectorAll("[data-close]").forEach((btn) => {
+      btn.addEventListener("click", closeOverlays);
+    });
+    document.getElementById("fs").addEventListener("change", async (e) => {
+      try {
+        if (e.target.checked) await document.documentElement.requestFullscreen();
+        else if (document.fullscreenElement) await document.exitFullscreen();
+      } catch (_) {}
+    });
+    document.addEventListener("keydown", (e) => {
+      if (window.FB && window.FB.active()) return;
+      if (onVs) {
+        if (e.key === "Enter") { e.preventDefault(); document.getElementById("vsStart").click(); }
+        if (e.key === "Escape") { e.preventDefault(); closeVsToSelect(); }
+        return;
+      }
+      if (onSelect) {
+        if (e.key === "ArrowRight") { e.preventDefault(); pick(ci<0?0:(ci+1)%CHARS.length); }
+        if (e.key === "ArrowLeft") { e.preventDefault(); pick(ci<0?CHARS.length-1:(ci+CHARS.length-1)%CHARS.length); }
+        if (e.key === "Enter") { e.preventDefault(); document.getElementById("selConfirm").click(); }
+        if (e.key === "Escape") { e.preventDefault(); closeSelect(); }
+        return;
+      }
+      if (overlayOpen) {
+        if (e.key === "Escape") closeOverlays();
+        return;
+      }
+      if (e.key === "ArrowDown") { e.preventDefault(); select(index + 1); }
+      if (e.key === "ArrowUp") { e.preventDefault(); select(index - 1); }
+      if (e.key === "Enter") { e.preventDefault(); activate(); }
+      if (e.key === "Escape") closeOverlays();
+    });
+
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let flakes = [];
+    function resize() {
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+      flakes = Array.from({ length: 70 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.2 + 0.6,
+        s: Math.random() * 0.7 + 0.25,
+        a: Math.random() * 0.5 + 0.25
+      }));
+    }
+    function tick() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      flakes.forEach((f) => {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255," + f.a + ")";
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+        f.y += f.s;
+        f.x += Math.sin(f.y * 0.01) * 0.3;
+        if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+      });
+      requestAnimationFrame(tick);
+    }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      addEventListener("resize", resize);
+      resize();
+      tick();
+    }
+  </script>
+  <script src="./game.js"></script>
+</body>
+</html>
