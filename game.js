@@ -26,14 +26,14 @@
     { name: "ROUND 2", sub: "GET SERIOUS", diff: "Capital letters", ann: "round2" },
     { name: "ROUND 3", sub: "FINAL ROUND", diff: "Caps + Punctuation!", ann: "round3" }
   ];
-  const ROUND_TIME = 30;
+  const ROUND_TIME = 25;
   // personality: idle fps, attack speed, AI interval, AI dmg, AI block, hit weight, AI move mix
   const P = {
-    1: { idle: 7, atk: 1.05, ai: [2.5, 3.9], dmg: 1.0, block: .12, weight: 1.0, mix: { jab: 4, kick: 3, heavy: 1, upper: 1, fly: 2 } },
-    2: { idle: 9, atk: .95, ai: [2.9, 4.5], dmg: .85, block: .07, weight: .9, mix: { jab: 4, kick: 3, heavy: 1, upper: 1, fly: 1 } },
-    3: { idle: 8, atk: 1.2, ai: [2.3, 3.5], dmg: 1.0, block: .18, weight: 1.0, mix: { jab: 4, kick: 2, heavy: 1, upper: 2, fly: 1 } },
-    4: { idle: 6, atk: .85, ai: [3.0, 4.6], dmg: 1.35, block: .10, weight: 1.6, mix: { jab: 2, kick: 2, heavy: 3, upper: 2, fly: 0 } },
-    5: { idle: 8, atk: 1.1, ai: [2.4, 3.7], dmg: 1.05, block: .14, weight: 1.1, mix: { jab: 3, kick: 3, heavy: 2, upper: 1, fly: 2 } }
+    1: { idle: 7, atk: 1.05, ai: [2.5, 3.9], dmg: 1.0, block: .12, weight: 1.0, mix: { jab: 3, chop: 1, kick: 2, sweep: 1, heavy: 1, upper: 1, fly: 1, knee: 1, spin: 1, frontflip: 1 } },
+    2: { idle: 9, atk: .95, ai: [2.9, 4.5], dmg: .85, block: .07, weight: .9, mix: { jab: 3, chop: 1, kick: 2, sweep: 1, palm: 1, heavy: 1, upper: 1, fly: 1, backflip: 1 } },
+    3: { idle: 8, atk: 1.2, ai: [2.3, 3.5], dmg: 1.0, block: .18, weight: 1.0, mix: { jab: 3, chop: 2, kick: 2, palm: 1, upper: 1, knee: 1, flurry: 1, spin: 1 } },
+    4: { idle: 6, atk: .85, ai: [3.0, 4.6], dmg: 1.35, block: .10, weight: 1.6, mix: { jab: 2, chop: 1, kick: 1, sweep: 1, palm: 2, heavy: 2, upper: 1, axe: 1 } },
+    5: { idle: 8, atk: 1.1, ai: [2.4, 3.7], dmg: 1.05, block: .14, weight: 1.1, mix: { jab: 3, kick: 2, sweep: 1, heavy: 1, upper: 1, fly: 1, spin: 1, backflip: 1, frontflip: 1 } }
   };
   // reach = centre distance at contact (× fighter size); knock = push (× size); lift = pop-up (× arena height)
   const MOVES = {
@@ -41,7 +41,19 @@
     kick:  { anim: "kick",  fps: 13, imp: 3, dmg: 4.9, reach: .68, knock: .35, lift: 0,   tier: 1, sfx: "kick",  swing: "whoosh" },
     heavy: { anim: "heavy", fps: 12, imp: 3, dmg: 6.8, reach: .60, knock: .70, lift: 0,   tier: 2, sfx: "heavy", swing: "whoosh_big" },
     upper: { anim: "upper", fps: 12, imp: 2, dmg: 6.2, reach: .50, knock: .15, lift: 1.0, tier: 2, sfx: "heavy", swing: "whoosh_big" },
-    fly:   { anim: "fly",   fps: 11, imp: 2, dmg: 6.4, reach: .70, knock: .60, lift: .35, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .55 }
+    fly:   { anim: "fly",   fps: 11, imp: 2, dmg: 6.4, reach: .70, knock: .60, lift: .35, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .55, name: "JUMP KICK" },
+    // martial-arts moves built from the same poses + procedural motion (flip = z-rotation, spin = y-rotation)
+    chop:  { anim: "heavy", fps: 17, imp: 3, dmg: 3.8, reach: .58, knock: .25, lift: 0,   tier: 0, sfx: "light", swing: "whoosh", jump: .16, name: "KARATE CHOP" },
+    sweep: { anim: "kick",  fps: 13, imp: 3, dmg: 4.6, reach: .66, knock: .20, lift: .45, tier: 1, sfx: "kick",  swing: "whoosh", crouch: true, name: "LEG SWEEP" },
+    palm:  { anim: "heavy", fps: 13, imp: 3, dmg: 5.4, reach: .62, knock: 1.0, lift: 0,   tier: 1, sfx: "heavy", swing: "whoosh_big", lunge: true, name: "PALM STRIKE" },
+    knee:  { anim: "upper", fps: 12, imp: 2, dmg: 5.8, reach: .50, knock: .30, lift: .70, tier: 2, sfx: "heavy", swing: "whoosh_big", jump: .45, name: "FLYING KNEE" },
+    spin:  { anim: "kick",  fps: 10, imp: 4, dmg: 6.2, reach: .70, knock: .80, lift: 0,   tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .3, spin: .36, name: "TORNADO KICK" },
+    frontflip: { anim: "fly", fps: 6, imp: 2, dmg: 7.0, reach: .66, knock: .50, lift: .30, tier: 2, sfx: "kick",  swing: "whoosh_big", jump: .75, flip: 1, flipT: .32, name: "FRONT FLIP KICK" },
+    axe:   { anim: "heavy", fps: 7,  imp: 3, dmg: 7.2, reach: .60, knock: .30, lift: 0,   tier: 2, sfx: "heavy", swing: "whoosh_big", jump: .7, flip: 1, flipT: .4, name: "FLIP AXE KICK" },
+    backflip: { anim: "kick", fps: 8, imp: 3, dmg: 6.6, reach: .60, knock: .20, lift: 1.1, tier: 2, sfx: "kick", swing: "whoosh_big", jump: .65, flip: -1, flipT: .36, name: "SOMERSAULT KICK" },
+    flurry: { anim: "jab",  fps: 24, imp: 2, dmg: 1.6, reach: .58, knock: .04, lift: 0,   tier: 0, sfx: "light", swing: "whoosh", chain: ["fist", "fist", "fist", "fistEnd"], name: "HUNDRED FISTS" },
+    fist:  { anim: "jab",   fps: 26, imp: 2, dmg: 1.4, reach: .56, knock: .04, lift: 0,   tier: 0, sfx: "light", swing: "whoosh" },
+    fistEnd: { anim: "heavy", fps: 16, imp: 3, dmg: 2.6, reach: .60, knock: .80, lift: 0, tier: 2, sfx: "heavy", swing: "whoosh_big" }
   };
   const WORDS_FX = ["pow", "bam", "wham", "crack", "smack", "bonk"];
   const LINES = {
@@ -51,6 +63,7 @@
     4: { intro: "Respect my typing skills!", combo: "Hehe, I'm a typing genius!", taunt: "Hehe, sweet!", win: "I am the champion! Hehehe!", lose: "Screw you guys, I'm going home!", finisher: "Time for my ultimate move!" },
     5: { intro: "Okay dude, let's just get this over with.", combo: "Dude, I'm on fire!", taunt: "Come on, man!", win: "Dude. That was awesome.", lose: "Aw, man, this sucks.", finisher: "Alright. Finishing move!" }
   };
+  const ROASTS = {"1": ["Mmph mmph! (Is that all you got?)", "Mmmph! (My grandma types faster!)", "Mmph mmph! (You fight like you're asleep!)", "Heh heh, mmph! (Stay down!)", "Mmph? (Typo city, huh?)"], "2": ["Oh geez, I'm sorry, but you kinda type like a turtle!", "Gee, fellas, am I actually winning this?", "Golly, you're getting beat by me! That's embarrassing!", "My dad says never kick a guy when he's down. Oops!", "Wow, you're slower than my hamster!"], "3": ["Dude, learn to use a keyboard!", "Wow, your accuracy is seriously terrible.", "Is that it? I've seen better typing from my little brother!", "Facts don't care about your typos, dude!", "You're getting schooled, and it's not even a school day!"], "4": ["Hehe, you are so weak, it's hilarious!", "Ha! Look at you! Poor, sad, slow little typer!", "Whatever! I'm awesome, you're not.", "Seriously? You call that typing? Hehehe!", "Cry about it! Go home to your mommy!"], "5": ["Dude, you're getting destroyed right now.", "Come on, man, at least try to keep up.", "Wow. That was actually kinda sad.", "Dude, maybe stick to video games.", "Your fingers are frozen, man. Just give up."]};
   const SENTENCES = [
     ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow", "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight", "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch", "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach", "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing", "the lunch lady gave me extra tater tots", "we missed the bus again so whatever", "my dad says i should stop fighting at the bus stop", "the snow plow buried my bike last night", "i can type with my eyes closed", "the school computer lab is my dojo", "recess is the best time to settle beef", "you type like a penguin in mittens", "i had chili for lunch and i am unstoppable", "that was a lucky punch and you know it", "my combo game is getting stronger", "the principal is watching from the window", "i got detention for typing too loud", "snow pants make you slower dude", "i drank three hot chocolates for this", "this fight is going on my permanent record", "i practiced on my grandmas old typewriter", "the creek froze over so we fight here", "my keyboard is sticky from cheesy poofs", "you should have stayed home today", "i will type you into next week", "the wifi at school is terrible", "we are not friends until this fight is over", "my backpack is full of snowballs", "the counselor says talk it out but i say type it out", "your fingers are frozen solid", "the town meeting is about this fight", "i learned this move from a video game", "everybody at school is betting on me", "i can hear the bus coming so hurry up", "my mom packed me a sandwich for strength", "this is for the last slice of pizza", "i never lose a typing contest", "the snow day is not a day off for me", "my little brother types faster than you", "you blinked and i landed three punches", "winter break is for training", "the gym teacher would be proud of me"],
     ["Kenny never takes off his orange parka", "Cartman ate all the Cheesy Poofs again", "Kyle practiced typing all winter long", "Stan just wants to go home before dinner", "Butters is grounded for the whole weekend", "Welcome to the FingersBrawl championship", "The bus stop is the best arena in Colorado", "Mr Garrison said no fighting at recess", "Snow day means Kenny and Stan fight all day", "Cartman thinks his keyboard is a weapon", "Kyle says accuracy beats speed every time", "Butters brought cookies to the fight", "The whole town of South Park is watching", "My mom says I type faster than Stan", "Never bring mittens to a keyboard fight", "Hot cocoa from Tweek Bros keeps me warm", "Kenny types fast but nobody knows how", "This fight is bigger than the Super Bowl", "Randy thinks this fight is about him", "Sharon told Stan to come home early", "Chef would have loved to see this fight", "Principal Victoria is calling our parents", "Tweek drank too much coffee before the fight", "Craig is watching from the bleachers", "Wendy is keeping score for the whole school", "Token brought snacks for everybody", "Jimmy is announcing the fight on the radio", "Timmy cheered louder than anyone", "Mr Mackey says fighting is bad", "Officer Barbrady is directing traffic again", "Kyle and Cartman have been rivals forever", "Stan wants to settle this like a gentleman", "Butters says his parents will be so mad", "Kenny says nothing but his fists talk", "The kids at South Park Elementary love a good fight", "Cartman made a betting pool behind the school", "Kyle typed his homework in record time", "Stan beat Kenny at keyboard tennis once", "Mrs Cartman made pot pies for the winner", "The Broflovskis live on a quiet snowy street", "Mr Hankey shows up every Christmas", "Starks Pond froze over last night", "City Wok has the best food in town", "The Colorado Rockies are covered in snow", "Professor Chaos is planning something evil", "Mysterion protects the town at night", "Coon and Friends meet in the basement", "Terrance and Phillip are on TV tonight", "Butters met Professor Chaos in the mirror", "Cartman wants to be the Coon forever", "Kenny came back again like nothing happened", "Ike kicked a ball across the playground", "Shelly told Stan to get lost", "Kyle wrote a long speech about friendship", "Cartman says he is just big boned", "Kenny saved the world and nobody noticed", "Butters loves his little hamster", "This round is for everybody in South Park"],
@@ -77,7 +90,7 @@
     if (vidBlob[name]) return Promise.resolve();
     return fetch("./assets/video/" + name + ".mp4").then(r => r.ok ? r.blob() : null).then(b => { if (b) vidBlob[name] = URL.createObjectURL(b); }).catch(() => {});
   }
-  const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_taunt", "vo_5_win"]);
+  const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_roast1", "vo_1_roast2", "vo_1_roast3", "vo_1_roast4", "vo_1_roast5", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_roast1", "vo_2_roast2", "vo_2_roast3", "vo_2_roast4", "vo_2_roast5", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_roast1", "vo_3_roast2", "vo_3_roast3", "vo_3_roast4", "vo_3_roast5", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_roast1", "vo_4_roast2", "vo_4_roast3", "vo_4_roast4", "vo_4_roast5", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_roast1", "vo_5_roast2", "vo_5_roast3", "vo_5_roast4", "vo_5_roast5", "vo_5_taunt", "vo_5_win"]);
   const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare", "sadtrombone"];
   const Snd = {
     ctx: null, buf: {}, music: null, musicName: "", voiceEl: null, annEl: null, unlocked: false,
@@ -206,7 +219,7 @@
       speed: $("fSpeed"), vig: $("fVig"), cut: $("fCutin"), cutImg: $("cutImg"), cutName: $("cutName"), tape: $("fTape"), ticker: $("fTicker"), label: $("fLabel"),
       combo: $("fCombo"), comboN: $("fComboN"), guard: $("fGuard"), wpm: $("stWpm"), acc: $("stAcc"), words: $("stWords"), timer: $("hudTimer"), round: $("hudRound"),
       hud: $("fHud"), panel: $("fPanel"), dim: $("fDim"), card: $("fCard"), loading: $("fLoading"), loadBar: $("ldBar"), ldStatus: $("ldStatus"),
-      ncL: $("ncL"), ncR: $("ncR"), spL: $("spL"), spR: $("spR") });
+      ncL: $("ncL"), ncR: $("ncR"), spL: $("spL"), spR: $("spR"), world: $("fWorld"), bg: $("fBg") });
   }
   function mkF(node) {
     return { el: node, img: node.querySelector("img"), bubble: node.querySelector(".bubble"), id: 0, anim: "idle", frame: 0, acc: 0, fps: 8, loop: true, onFrame: null, onEnd: null,
@@ -217,7 +230,7 @@
 
   const G = { on: false, mode: "cpu", state: "off", paused: false, round: 0, timeLeft: ROUND_TIME, t: 0, tl: null, tlI: 0, hitstop: 0, timeScale: 1, slowT: 0,
     text: "", pos: 0, wordStart: 0, wordErr: false, wordStarted: false, combo: 0, rng: Math.random, seed: 1, ai: 0, guard: 1, blockHeld: false, errHeat: 0,
-    r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
+    r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, camX: 0, streak: { f: null, n: 0 }, lastTalk: 0, gt: 0, lowTalk: [false, false], fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
   const newStats = () => ({ correct: 0, incorrect: 0, words: 0, attempted: 0, active: 0, best: 0, dealt: 0, taken: 0 });
   const isAuth = () => G.mode !== "guest";
 
@@ -253,10 +266,16 @@
   const dir = f => f === opp ? 1 : -1;
   const other = f => f === opp ? ply : opp;
   const homeGap = () => G.fs * .92;
-  const bounds = () => [G.fs * .28, G.W - G.fs * .28];
+  const camR = () => G.W * .32; // how far the world extends past each screen edge
+  const bounds = () => [-camR() + G.fs * .42, G.W + camR() - G.fs * .42];
+  const scr = x => x - G.camX + G.W / 2; // world x -> screen x
+  function spinStart(f, axis, amt, dur) { f.spin = { axis, amt, dur, t: 0 }; }
+  function spinStop(f) { f.spin = null; f.el.style.setProperty("--rot", "0deg"); f.el.style.setProperty("--ry", "0deg"); }
   function motion(dt) {
-    const mid = clamp((opp.x + ply.x) / 2, G.W * .3, G.W * .7);
-    const midT = mid + (G.W / 2 - mid) * Math.min(1, dt * .8);
+    // the pair is free to drift around the wider world; only a gentle pull back toward the centre
+    const [blo, bhi] = bounds(), mid0 = (opp.x + ply.x) / 2;
+    const mid = clamp(mid0, blo + homeGap() / 2, bhi - homeGap() / 2);
+    const midT = mid + (G.W / 2 - mid) * Math.min(1, dt * .45);
     for (const f of [opp, ply]) {
       const [lo, hi] = bounds();
       if (f.dashTo != null) f.x += (f.dashTo - f.x) * Math.min(1, dt * 22);
@@ -273,7 +292,18 @@
       f.el.style.setProperty("--x", f.x.toFixed(1) + "px");
       f.el.style.setProperty("--y", f.y.toFixed(1) + "px");
       f.el.style.setProperty("--ss", (1 - Math.min(.5, f.y / G.H)).toFixed(2));
+      if (f.spin) {
+        f.spin.t += dt; const p = Math.min(1, f.spin.t / f.spin.dur), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        f.el.style.setProperty(f.spin.axis === "y" ? "--ry" : "--rot", (e * f.spin.amt).toFixed(1) + "deg");
+        if (p >= 1) spinStop(f);
+      }
     }
+    // camera follows the fight
+    const cT = clamp(mid0, G.W / 2 - camR(), G.W / 2 + camR());
+    G.camX += (cT - G.camX) * Math.min(1, dt * 3.2);
+    const off = G.W / 2 - G.camX;
+    el.world.style.transform = "translate3d(" + off.toFixed(1) + "px,0,0)";
+    el.bg.style.transform = "translate3d(" + (off * .6).toFixed(1) + "px,0,0)";
     // keep fighters from passing through each other
     const minGap = G.fs * .34;
     if (ply.x - opp.x < minGap) { const c = (ply.x + opp.x) / 2; opp.x = c - minGap / 2; ply.x = c + minGap / 2; }
@@ -298,11 +328,26 @@
   function ghost(f) { // short afterimage on dashes
     const g = document.createElement("img"); g.className = "ghost" + (f === opp ? " flip" : ""); g.src = f.cur;
     g.style.width = g.style.height = G.fs + "px"; g.style.left = (f.x - G.fs / 2) + "px"; g.style.bottom = "4%"; g.style.transform = (f === opp ? "scaleX(-1) " : "") + "translateY(" + (-f.y) + "px)";
-    el.cam.appendChild(g); g.animate([{ opacity: .45 }, { opacity: 0 }], { duration: 260, easing: "ease-out" }).onfinish = () => g.remove();
+    el.world.appendChild(g); g.animate([{ opacity: .45 }, { opacity: 0 }], { duration: 260, easing: "ease-out" }).onfinish = () => g.remove();
   }
   function bubble(f, text, dur = 2) { if (!text) return; f.bubble.textContent = text; f.bubble.classList.add("on"); f.bubbleT = dur; }
   function say(f, key) { bubble(f, LINES[f.id][key], 2.2); Snd.voice(f.id, key); }
-  function pop(text, x, bad) { const d = document.createElement("div"); d.className = "combo-pop" + (bad ? " bad" : ""); d.textContent = text; d.style.left = x + "px"; d.style.top = "24%"; el.arena.appendChild(d); setTimeout(() => d.remove(), 1000); }
+  // situational trash talk: whoever is dominating roasts the other (never the same line twice in a row)
+  function roast(f) {
+    const L = ROASTS[f.id]; if (!L || !G.on || G.state !== "playing") return;
+    let k; do { k = Math.floor(Math.random() * L.length); } while (L.length > 1 && k === f.lastRoast); f.lastRoast = k;
+    bubble(f, L[k], 2.6); Snd.voice(f.id, "roast" + (k + 1));
+  }
+  function talkCheck(att, def) {
+    const now = G.gt;
+    if (G.streak.f === att) G.streak.n++; else G.streak = { f: att, n: 1 };
+    const low = def.hp < 35 && !G.lowTalk[def === ply ? 1 : 0];
+    if ((G.streak.n >= 3 || low) && now - G.lastTalk > 6.5 && !G.cine) {
+      if (low) G.lowTalk[def === ply ? 1 : 0] = true;
+      G.lastTalk = now; G.streak.n = 0; setTimeout(() => roast(att), 380);
+    }
+  }
+  function pop(text, x, bad, kind) { const d = document.createElement("div"); d.className = "combo-pop" + (bad ? " bad" : "") + (kind ? " " + kind : ""); d.textContent = text; d.style.left = scr(x) + "px"; d.style.top = "24%"; el.arena.appendChild(d); setTimeout(() => d.remove(), 1000); }
 
   /* ---------- hud ---------- */
   function setHp(f) {
@@ -352,12 +397,13 @@
   /* ---------- combat ---------- */
   function chooseMove(word, clean) {
     const L = word.replace(/[^A-Za-z]/g, "").length;
-    if (clean && G.combo > 0 && G.combo % 10 === 0) return "fly";
-    if (clean && G.combo > 0 && G.combo % 5 === 0) return "upper";
-    if (L <= 3) return "jab";
-    if (L <= 5) return Math.random() < .7 ? "jab" : "kick";
-    if (L <= 7) return Math.random() < .75 ? "kick" : "fly";
-    return Math.random() < .6 ? "heavy" : "upper";
+    const r = Math.random();
+    if (clean && G.combo > 0 && G.combo % 10 === 0) return pick1(["frontflip", "backflip", "axe", "flurry"]);
+    if (clean && G.combo > 0 && G.combo % 5 === 0) return pick1(["upper", "spin", "knee", "fly"]);
+    if (L <= 3) return r < .65 ? "jab" : "chop";
+    if (L <= 5) return r < .45 ? "jab" : r < .8 ? "kick" : "sweep";
+    if (L <= 7) return r < .35 ? "kick" : r < .55 ? "palm" : r < .75 ? "fly" : r < .9 ? "knee" : "spin";
+    return r < .3 ? "heavy" : r < .5 ? "upper" : r < .65 ? "spin" : r < .8 ? "flurry" : pick1(["frontflip", "backflip", "axe"]);
   }
   // starts an attack animation; `auth` resolves the hit locally at the impact frame
   function startAttack(att, mv, o = {}) {
@@ -367,11 +413,20 @@
     att.dashTo = def.x - dir(att) * G.fs * m.reach;
     if (Math.abs(att.dashTo - att.x) > G.fs * .2) ghost(att);
     if (m.jump) { att.air = true; att.vy = G.H * m.jump * 2.4; }
+    if (m.flip) spinStart(att, "z", 360 * m.flip * dir(att), m.flipT / P[att.id].atk);
+    if (m.spin) spinStart(att, "y", 360, m.spin / P[att.id].atk);
+    att.el.classList.toggle("crouch", !!m.crouch);
+    if (m.lunge) { ghost(att); setTimeout(() => ghost(att), 60); el.speed.classList.add("on"); setTimeout(() => { if (!G.cine) el.speed.classList.remove("on"); }, 380); }
+    if (m.name && !o.cine && !o.chainLeft && G.state === "playing") pop(m.name, att.x, false, "move");
     Snd.sfx(m.swing, .55, rand(.95, 1.08));
     const hit = () => { att.pendingHit = null; if (o.auth) resolveHit(att, mv, o); };
     att.pendingHit = hit;
     play(att, m.anim, { fps: m.fps * P[att.id].atk * (o.speed || 1), onFrame(fr) { if (fr === m.imp && att.pendingHit === hit) hit(); },
-      onEnd() { if (att.pendingHit === hit) hit(); att.dashTo = null; att.el.classList.remove("front"); if (att.state === "attack") { if (att.air) att.state = "idle"; else toIdle(att); } } });
+      onEnd() {
+        if (att.pendingHit === hit) hit(); att.el.classList.remove("crouch");
+        const left = o.chainLeft || (m.chain && m.chain.slice());
+        if (left && left.length && att.state === "attack" && (G.state === "playing" || o.cine)) { startAttack(att, left[0], Object.assign({}, o, { chainLeft: left.slice(1) })); return; }
+        att.dashTo = null; att.el.classList.remove("front"); if (att.state === "attack") { if (att.air) att.state = "idle"; else toIdle(att); } } });
   }
   function resolveHit(att, mv, o = {}) {
     if (!G.on || (G.state !== "playing" && !o.cine)) return;
@@ -402,10 +457,15 @@
     if (h.blocked) {
       Snd.sfx("block", .7); spawnFx("hit_spark_small", x, y, G.fs * .26);
       def.kx = dir(att) * G.fs * 1.2;
+      if (def !== ply && def.state === "idle" && !def.air && Math.random() < .4) { // CPU dodges with a back flip
+        def.kx = dir(att) * G.fs * 4; def.air = true; def.vy = G.H * .5 * 2.4; spinStart(def, "z", -360 * dir(def), .5); pop("DODGE!", def.x, false, "move"); Snd.sfx("whoosh_big", .5); return;
+      }
       if (def.state === "idle" && def !== ply) { def.state = "block"; play(def, "block", { fps: 16, onEnd() { if (def.state === "block") toIdle(def); } }); }
       return;
     }
     Snd.sfx(m.sfx, heavy ? .95 : .75, rand(.92, 1.06));
+    if (def.spin) spinStop(def);
+    if (!h.cine && !h.final) talkCheck(att, def);
     // effects used sparingly: a spark every hit, a comic word only on big hits (with cooldown)
     spawnFx("hit_spark_small", x, y, G.fs * (heavy ? .34 : .24));
     if (heavy && G.wordsFxT <= 0 && S.fx !== "low") { spawnFx(pick1(m.tier >= 2 ? ["wham", "crack", "pow"] : WORDS_FX), x + dir(att) * G.fs * .05, y - G.fs * .18, G.fs * .5); G.wordsFxT = 1.4; }
@@ -444,7 +504,8 @@
   /* ---------- cinematic video overlay ---------- */
   function playVideo(name, o = {}) {
     const box = $("fVideo"), v = $("fVid");
-    $("vCap").innerHTML = (o.kicker ? "<small>" + o.kicker + "</small>" : "") + "<b>" + (o.title || "") + "</b>" + (o.line ? "<i>" + o.line + "</i>" : "");
+    $("vCap").className = "vcap" + (o.subs ? " subs" : "");
+    $("vCap").innerHTML = (o.kicker ? "<small>" + o.kicker + "</small>" : "") + (o.title ? "<b>" + o.title + "</b>" : "") + (o.line ? "<i>" + o.line + "</i>" : "");
     box.style.setProperty("--accent", o.accent || "#e0241b");
     v.muted = !o.audio; v.volume = S.voice / 100; v.currentTime = 0;
     v.src = vidBlob[name] || ("./assets/video/" + name + ".mp4");
@@ -566,9 +627,10 @@
   function resetFighters(walkIn) {
     for (const f of [opp, ply]) {
       f.hp = 100; f.y = 0; f.vy = 0; f.kx = 0; f.air = false; f.dashTo = null; f.pendingHit = null; f.windup = 0; f.bubbleT = 0;
-      f.el.classList.remove("tele", "hurt", "guard", "aura", "front", "ko"); f.bubble.classList.remove("on"); setHp(f); setMeter(f); toIdle(f);
+      f.el.classList.remove("tele", "hurt", "guard", "aura", "front", "ko", "crouch"); f.bubble.classList.remove("on"); setHp(f); setMeter(f); toIdle(f); spinStop(f);
       f.x = walkIn ? (f === opp ? G.W * .06 : G.W * .94) : G.W / 2 - dir(f) * homeGap() / 2;
     }
+    G.camX = G.W / 2; G.streak = { f: null, n: 0 }; G.lowTalk = [false, false]; G.lastTalk = G.gt - 3;
   }
   function phaseIntro(i, seed) {
     G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
@@ -579,8 +641,8 @@
     G.t = 0; G.tlI = 0;
     if (i === 0 && !G.roasted && VIDS.has("roast_" + opp.id) && VIDS.has("roast_" + ply.id)) {
       G.roasted = true; G.state = "intro0"; el.hud.classList.add("hide"); el.root.classList.add("cine"); G.tl = []; 
-      playVideo("roast_" + opp.id, { kicker: "PRE-FIGHT TRASH TALK", title: NAMES[opp.id], line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, hold: true,
-        onEnd: () => wipe(() => playVideo("roast_" + ply.id, { kicker: "YOUR COMEBACK", title: NAMES[ply.id], line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, hold: true,
+      playVideo("roast_" + opp.id, { subs: true, line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, hold: true,
+        onEnd: () => wipe(() => playVideo("roast_" + ply.id, { subs: true, line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, hold: true,
           onEnd: () => wipe(() => { hideVid(); phaseIntro(0, seed); }, "#ffcf2e", "FIGHT!") }), ACCENT[ply.id], "VS") });
       return;
     }
@@ -590,9 +652,9 @@
       opp.dashTo = G.W / 2 - homeGap() / 2; ply.dashTo = G.W / 2 + homeGap() / 2;
       G.tl = [
         [0, () => { el.ncL.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
-        [.35, () => say(opp, "intro")],
+        [.35, () => { if (!G.roasted) say(opp, "intro"); }],
         [1.9, () => { el.ncR.classList.add("on"); Snd.sfx("whoosh_big", .6); }],
-        [2.2, () => say(ply, "intro")],
+        [2.2, () => { if (!G.roasted) say(ply, "intro"); }],
         [3.9, () => { el.ncL.classList.remove("on"); el.ncR.classList.remove("on"); el.hud.classList.remove("hide"); opp.dashTo = ply.dashTo = null; }],
         [4.3, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }],
         [5.6, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }],
@@ -642,7 +704,7 @@
       '<div class="c-head ' + (me ? "win" : them ? "lose" : "draw") + '">' + (me ? "YOU WIN IT!" : them ? NAMES[opp.id] + " WINS IT" : "DRAW!") + "</div>" +
       '<div class="c-score"><img src="' + THUMB(ply.id) + '" class="' + (them ? "lost" : "") + '"><span>' + score("ply") + " – " + score("opp") + '</span><img src="' + THUMB(opp.id) + '" class="' + (me ? "lost" : "") + '"></div>' +
       '<div class="c-line"><span><small>WPM</small>' + wpm(r.correct, r.active) + '</span><span><small>ACC</small>' + acc(r.correct, r.incorrect) + '%</span><span><small>COMBO</small>' + r.best + "</span></div>" +
-      '<div class="c-next"><span class="cd" id="cCd">5</span><div class="nx"><small>NEXT UP · ' + ROUNDS[i + 1].name + "</small><b>" + ROUNDS[i + 1].diff + "</b></div></div>");
+      '<div class="c-next"><div class="nx"><small>NEXT UP · ' + ROUNDS[i + 1].name + "</small><b>" + ROUNDS[i + 1].diff + "</b></div></div>");
     G.state = "card"; G.t = 5; G.lastCd = 6; Snd.ann("nextround");
     if (G.mode === "guest") Net.send({ t: "stats", r });
   }
@@ -686,7 +748,7 @@
     if (G.seq) { G.seq.t += raw; const s = G.seq; while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) s.steps[s.i++][1](); if (s.i >= s.steps.length && G.seq === s) G.seq = null; }
     if (G.tl && G.tlI < G.tl.length && ["intro0", "intro", "ending"].includes(G.state)) { G.t += dt; while (G.tl && G.tlI < G.tl.length && G.t >= G.tl[G.tlI][0]) G.tl[G.tlI++][1](); }
     if (G.state === "playing") {
-      if (!G.cine) { G.timeLeft -= raw; G.r.active += raw; }
+      if (!G.cine) { G.timeLeft -= raw; G.r.active += raw; } G.gt += raw;
       if (ply.state === "block") { G.guard = Math.max(0, G.guard - raw * .45); if (G.guard <= 0) blockUp(); } else G.guard = Math.min(1, G.guard + raw * .22);
       el.guard.style.width = (G.guard * 100).toFixed(0) + "%";
       if (G.blockHeld && ply.state === "idle" && G.guard > .15) { ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); }
@@ -700,8 +762,8 @@
       if (+el.timer.textContent !== s) { el.timer.textContent = s; el.timer.classList.toggle("hurry", s <= 5); if (s <= 5 && s > 0) Snd.sfx("beep", .35); updStats(); if (G.mode === "host") Net.send({ t: "tick", s }); }
       if (G.timeLeft <= 0 && isAuth() && !G.cine) { el.timer.textContent = 0; endRound("time"); }
     } else if (G.state === "card") {
-      G.t -= raw; const n = Math.max(1, Math.ceil(G.t)), cd = $("cCd");
-      if (cd && n !== G.lastCd && G.t <= 5) { G.lastCd = n; cd.textContent = n; cd.classList.remove("tick"); void cd.offsetWidth; cd.classList.add("tick"); Snd.sfx("beep", .5); if (G.t < 4.6) Snd.ann("n" + n); }
+      G.t -= raw; const n = Math.max(1, Math.ceil(G.t));
+      if (n !== G.lastCd && G.t <= 3) { G.lastCd = n; Snd.ann("n" + n); }
       if (G.t <= 0 && isAuth()) { G.state = "between"; nextRound(); }
     }
   }
@@ -893,6 +955,6 @@
     el.arena.addEventListener("transitionend", e => { if (e.target === el.arena && G.on) layout(); });
     hookMenus(); applySettings(); boot();
   }
-  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, f: () => ({ ply, opp }), sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
+  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, f: () => ({ ply, opp }), atk: (who, mv) => startAttack(who === "p" ? ply : opp, mv, { auth: true }), sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
