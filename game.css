@@ -356,8 +356,9 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 .f-banner .burst { width: min(44vh, 52vw); }
 .f-tape u.sp { text-decoration: none; color: #c9ad86; }
 .f-tape .cur u.sp { color: var(--red); }
-#fight.cine .f-arena { height: 100%; transition: height .5s ease; }
-#fight .f-arena { transition: height .5s ease; }
+#fight .f-arena { transition: height .42s cubic-bezier(.3,.8,.3,1); }
+#fight.cine .f-arena { height: 100%; }
+#fight .f-panel { transition: transform .42s cubic-bezier(.3,.8,.3,1); }
 #fight.cine .f-panel { transform: translateY(110%); }
 .fighter.ko img { transform: translateY(32%) rotate(-82deg); transition: transform .25s ease-out; }
 .fighter.flip.ko img { transform: translateY(32%) scaleX(-1) rotate(-82deg); }

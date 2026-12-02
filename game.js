@@ -78,7 +78,8 @@
   function applySettings() { document.body.classList.toggle("noshake", !S.shake); Snd.setVolumes(); }
 
   /* ================= AUDIO ================= */
-  const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare"];
+  const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_taunt", "vo_5_win"]);
+  const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare", "sadtrombone"];
   const Snd = {
     ctx: null, buf: {}, music: null, musicName: "", voiceEl: null, annEl: null, unlocked: false,
     unlock() {
@@ -104,10 +105,9 @@
       let v = 0; const t = setInterval(() => { v += .05; if (v >= target()) { clearInterval(t); a.volume = target(); } else a.volume = v; }, 50);
     },
     setVolumes() { if (this.music) this.music.volume = S.music / 100 * (this.musicName === "music_fight" ? .55 : .7); },
-    voice(char, key) { this._say("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", "voiceEl"); },
-    ann(key) { this._say("./assets/audio/vo/ann_" + key + ".mp3", "annEl"); },
+    voice(char, key) { if (VO.has("vo_" + char + "_" + key)) this._say("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", "voiceEl"); },
+    ann(key) { if (VO.has("ann_" + key)) this._say("./assets/audio/vo/ann_" + key + ".mp3", "annEl"); },
     _say(url, slot) {
-      return; // voice lines not shipped yet; speech bubbles carry the dialogue
       if (!this.unlocked || !S.voice) return;
       try { if (this[slot]) this[slot].pause(); const a = new Audio(url); a.volume = S.voice / 100; a.play().catch(() => {}); this[slot] = a; } catch (e) {}
     }
@@ -116,7 +116,7 @@
   /* ================= BOOT / PRESS START ================= */
   function boot() {
     const el = $("boot"); if (!el) return;
-    const urls = ["./background.jpg", "./logo.webp", "./hall.jpg", "./vs.webp", "./round-sign.webp", "./assets/ui/loading_bg.webp", "./assets/fx/impact_star_01.webp",
+    const urls = ["./background.webp", "./logo.webp", "./hall.webp", "./vs.webp", "./round-sign.webp", "./assets/ui/loading_bg.webp", "./assets/fx/impact_star_01.webp",
       ...[1, 2, 3, 4, 5].map(THUMB)];
     let done = 0; const bar = el.querySelector(".bar i");
     Promise.all(urls.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { done++; bar.style.width = (done / urls.length * 100) + "%"; r(); }; i.src = u; })))
@@ -152,6 +152,7 @@
       const id = i + 1, st = STATS[id];
       st.forEach((v, n) => { const b = $("stb" + n); if (b) b.style.width = (v * 20) + "%"; });
       const sp = $("stSpecial"); if (sp) sp.textContent = SPECIAL[id];
+      setTimeout(() => warm(id), 150); // start downloading this fighter's frames early
       Snd.sfx("hover", .7);
     };
     // settings modal
@@ -191,11 +192,12 @@
     const jobs = [];
     ["fight_arena_background", "fight_hud_frame", "typing_panel_frame", "typing_input_frame", "round_transition_burst", "hud_combo_badge", "loading_bg"].forEach(n => jobs.push(load("./assets/ui/" + n + ".webp")));
     ["pow", "bam", "wham", "crack", "smack", "bonk", "impact_star_01", "impact_star_02", "dust_puff", "hit_spark_small", "impact_burst_large"].forEach(n => jobs.push(load(fxUrl(n))));
-    [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) if (!FALLBACK[an]) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
+    [a, b].forEach(id => { jobs.push(load(THUMB(id)), load(FULL(id))); for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) jobs.push(load(frameUrl(id, an, i)).then(ok => { if (!ok) { (missing[id] = missing[id] || {})[an] = true; } })); });
     let done = 0; jobs.forEach(j => j.then(() => { done++; onProgress && onProgress(done / jobs.length); }));
     return Promise.all(jobs);
   }
-  const animOf = (id, an) => FALLBACK[an] ? animOf(id, FALLBACK[an]) : an;
+  function warm(id) { for (const an in FRAMES) for (let i = 0; i < FRAMES[an]; i++) load(frameUrl(id, an, i)).then(ok => { if (!ok) (missing[id] = missing[id] || {})[an] = true; }); }
+  const animOf = (id, an) => (missing[id] && missing[id][an]) ? animOf(id, FALLBACK[an] || "idle") : an;
 
   const el = {};
   function grabEls() {
@@ -276,7 +278,7 @@
   }
   function land(f) {
     if (G.on) { spawnFx("dust_puff", f.x, G.H * .95, G.fs * .32, { rot: 0, dur: .5 }); Snd.sfx("fall", .45); }
-    if (f.state === "down") { f.el.classList.add("ko"); play(f, "hit", { fps: 1, holdAt: 3 }); f.frame = 3; setFrame(f); return; }
+    if (f.state === "down") { if (animOf(f.id, "down") === "down") { play(f, "down", { fps: 1, holdAt: 2 }); f.frame = 2; setFrame(f); } else { f.el.classList.add("ko"); play(f, "hit", { fps: 1, holdAt: 3 }); f.frame = 3; setFrame(f); } return; }
     if (f.state === "airhit") { f.state = "hit"; play(f, "hit", { fps: 10, onEnd() { if (f.state === "hit") toIdle(f); } }); }
   }
 
@@ -380,8 +382,8 @@
     if (o.dmg != null) dmg = o.dmg;
     dmg = Math.round(dmg * 10) / 10;
     const final = !o.noKo && def.hp - dmg <= 0;
-    applyHit(att, mv, { dmg, blocked, final, cine: o.cine, last: o.last });
-    if (G.mode === "host") Net.send({ t: "hit", a: att === ply ? "H" : "G", mv, dmg, blocked, final, hpH: ply.hp, hpG: opp.hp, cine: !!o.cine, last: !!o.last });
+    applyHit(att, mv, { dmg, blocked, final, cine: o.cine, last: o.last, big: o.big });
+    if (G.mode === "host") Net.send({ t: "hit", a: att === ply ? "H" : "G", mv, dmg, blocked, final, hpH: ply.hp, hpG: opp.hp, cine: !!o.cine, last: !!o.last, big: !!o.big });
     if (final && !o.cine) endRound("ko");
   }
   // visuals + hp for a resolved hit (runs on every client)
@@ -400,7 +402,7 @@
     // effects used sparingly: a spark every hit, a comic word only on big hits (with cooldown)
     spawnFx("hit_spark_small", x, y, G.fs * (heavy ? .34 : .24));
     if (heavy && G.wordsFxT <= 0 && S.fx !== "low") { spawnFx(pick1(m.tier >= 2 ? ["wham", "crack", "pow"] : WORDS_FX), x + dir(att) * G.fs * .05, y - G.fs * .18, G.fs * .5); G.wordsFxT = 1.4; }
-    if (h.final || h.last) { spawnFx("impact_burst_large", x, y, G.fs * .7, { dur: .5 }); flash(); }
+    if (h.final || h.last || h.big) { spawnFx("impact_burst_large", x, y, G.fs * .7, { dur: .5 }); flash(); }
     def.el.classList.add("hurt"); setTimeout(() => def.el.classList.remove("hurt"), 90);
     if (heavy) { G.hitstop = .075 * P[att.id].weight; shake(true); } else if (m.tier === 1) shake(false);
     // reaction
@@ -414,7 +416,7 @@
   }
   function knockdown(def, att) {
     def.state = "down"; def.air = true; def.vy = G.H * 1.25; def.kx = dir(att) * G.fs * 4.5;
-    play(def, "hit", { fps: 7, holdAt: 2 }); slowmo(.9);
+    if (animOf(def.id, "down") === "down") play(def, "down", { fps: 7, holdAt: 1 }); else play(def, "hit", { fps: 7, holdAt: 2 }); slowmo(.9);
     Snd.sfx("ko", .9);
   }
   function slowmo(t) { G.slowT = t; G.timeScale = .3; }
@@ -446,15 +448,20 @@
     if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); }
     def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
     cutin(att); Snd.sfx("charge", .9); say(att, "finisher"); el.vig.classList.add("on");
+    el.root.classList.add("cine"); // typing panel slides away for the cinematic
     const auth = isAuth();
     const base = finisher ? null : [7, 8, 11];
     const steps = [
       [1.05, () => { el.cut.classList.remove("on"); el.speed.classList.add("on"); el.cam.classList.add("zoom-s"); startAttack(att, "fly", { auth, cine: true, dmg: base ? base[0] : 0, noKo: true, speed: 1.2 }); }],
       [1.6, () => { startAttack(att, "upper", { auth, cine: true, dmg: base ? base[1] : 0, noKo: true, speed: 1.3 }); }],
-      [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
+      [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: finisher, big: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
       [2.9, () => {
-        el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s"); el.vig.classList.remove("on"); att.el.classList.remove("aura"); G.cine = false;
-        if (G.state === "playing" && auth && def.hp <= 0) endRound("ko");
+        el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s"); el.vig.classList.remove("on"); att.el.classList.remove("aura");
+        if (G.state === "playing" && auth && def.hp <= 0) { G.cine = false; endRound("ko"); return; }
+        if (G.state === "playing") el.root.classList.remove("cine"); // panel slides back up...
+      }],
+      [3.35, () => { // ...and typing resumes once it is fully back in view
+        if (G.state === "playing") { G.cine = false; renderTape(); }
         if (opts.done) opts.done();
       }]
     ];
@@ -609,7 +616,7 @@
       '</span><span><small>WORDS</small>' + sum("words") + "</span>" + (G.oppWpm != null ? '<span><small>THEIR WPM</small>' + G.oppWpm + "</span>" : "") + "</div>" +
       '<div class="c-btns">' + (G.mode === "cpu" ? '<button class="cbtn red" id="cRematch">REMATCH</button><button class="cbtn" id="cSelect">FIGHTERS</button>' : "") + '<button class="cbtn dark" id="cMenu">MAIN MENU</button></div>');
     G.state = "final";
-    Snd.ann(out === "ply" ? "youwin" : out === "opp" ? "youlose" : "draw"); Snd.sfx(out === "ply" ? "fanfare" : "fall", .8);
+    Snd.ann(out === "ply" ? "youwin" : out === "opp" ? "youlose" : "draw"); Snd.sfx(out === "ply" ? "fanfare" : out === "opp" ? "sadtrombone" : "bell", .8);
     if ($("cRematch")) $("cRematch").onclick = () => startMatch(ply.id, opp.id, { mode: "cpu" });
     if ($("cSelect")) $("cSelect").onclick = () => { stop(); window.FBNav.toSelect(); };
     $("cMenu").onclick = () => { stop(); Net.close(); window.FBNav.toMenu(); };
@@ -631,7 +638,7 @@
     for (const f of [opp, ply]) { stepAnim(f, dt); if (f.bubbleT > 0) { f.bubbleT -= raw; if (f.bubbleT <= 0) f.bubble.classList.remove("on"); } }
     motion(dt);
     if (G.wordsFxT > 0) G.wordsFxT -= raw;
-    if (G.seq) { G.seq.t += dt; const s = G.seq; while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) s.steps[s.i++][1](); if (s.i >= s.steps.length && G.seq === s) G.seq = null; }
+    if (G.seq) { G.seq.t += raw; const s = G.seq; while (s.i < s.steps.length && s.t >= s.steps[s.i][0]) s.steps[s.i++][1](); if (s.i >= s.steps.length && G.seq === s) G.seq = null; }
     if (G.tl && G.tlI < G.tl.length && ["intro0", "intro", "ending"].includes(G.state)) { G.t += dt; while (G.tl && G.tlI < G.tl.length && G.t >= G.tl[G.tlI][0]) G.tl[G.tlI++][1](); }
     if (G.state === "playing") {
       if (!G.cine) { G.timeLeft -= raw; G.r.active += raw; }
@@ -734,7 +741,7 @@
       case "blk": G.remoteBlock = m.on; if (m.on && opp.state === "idle") { opp.state = "block"; play(opp, "block", { fps: 16, holdAt: 1 }); } else if (!m.on && opp.state === "block") toIdle(opp); break;
       case "atk": if (G.mode === "host" && G.state === "playing" && !G.cine) startAttack(opp, m.mv, { auth: true, mult: m.mult }); break; // guest attacked
       case "anim": if (G.mode === "guest" && !G.cine) startAttack(opp, m.mv, { auth: false }); break; // host attacked
-      case "hit": if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
+      case "hit": if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last, big: m.big }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
       case "special":
         if (G.mode === "host" && m.a === undefined) { if (G.state === "playing" && !G.cine) special(opp, { remote: true }); }
         else if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; if (!(m.finisher)) special(att, { remote: true }); }

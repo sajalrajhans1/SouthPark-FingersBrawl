@@ -8,9 +8,9 @@
   <link rel="icon" href="./favicon.ico" sizes="any" />
   <link rel="apple-touch-icon" href="./favicon.png" />
   <meta name="theme-color" content="#c41218" />
-  <link rel="preload" as="image" href="./background.jpg" />
+  <link rel="preload" as="image" href="./background.webp" />
   <link rel="preload" as="image" href="./logo.webp" />
-  <link rel="preload" as="image" href="./hall.jpg" />
+  <link rel="preload" as="image" href="./hall.webp" />
   <link rel="preload" as="image" href="./thumb1.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@500;700;800;900&family=Russo+One&family=Teko:wght@500;600;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -40,7 +40,7 @@
     .bg {
       position: absolute;
       inset: 0;
-      background: url("./background.jpg") center 62% / cover no-repeat;
+      background: url("./background.webp") center 62% / cover no-repeat;
       transform: scale(1.04);
       animation: idleDrift 18s ease-in-out infinite alternate;
     }
@@ -171,7 +171,7 @@
     #selectScreen.active { display: flex; flex-direction: column; }
     .hall {
       position: absolute; inset: 0;
-      background: url("./hall.jpg") center / cover no-repeat;
+      background: url("./hall.webp") center / cover no-repeat;
     }
     .hall-shade {
       position: absolute; inset: 0;
@@ -429,7 +429,7 @@
     #vsScreen {
       display: none;
       z-index: 12;
-      background: #120c08 url("./vs-bg.jpg") center / cover no-repeat;
+      background: #120c08 url("./vs-bg.webp") center / cover no-repeat;
       align-items: stretch;
       justify-content: stretch;
     }
