@@ -389,3 +389,22 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 /* bigger select buttons */
 .sel-nav .nav-btn { font-size: clamp(1.5rem, 3.4vmin, 2.4rem) !important; padding: .35em 1.5em .25em !important; }
 .sel-nav .nav-btn.primary { font-size: clamp(1.7rem, 3.8vmin, 2.7rem) !important; padding: .35em 1.8em .25em !important; }
+
+/* opponent roulette */
+#roulette { position: fixed; inset: 0; z-index: 90; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
+  background: var(--halftone), radial-gradient(circle at 50% 50%, #3a1208, #0d0503 70%); }
+#roulette.on { display: flex; animation: fadeIn .2s; }
+.rl-title { font: 400 clamp(1.6rem, 5vmin, 3.4rem) Bangers, sans-serif; letter-spacing: .12em; color: var(--gold); -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); }
+.rl-strip { display: flex; gap: clamp(10px, 2vw, 24px); }
+.rl-card { width: clamp(90px, 15vmin, 170px); background: var(--halftone), var(--paper); border: 5px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink);
+  padding: 6px; text-align: center; transition: transform .08s, background .08s, filter .2s; filter: grayscale(.6) brightness(.8); }
+.rl-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.rl-card span { font: 400 clamp(.9rem, 2vmin, 1.3rem) Bangers, sans-serif; letter-spacing: .08em; color: var(--ink); }
+.rl-card.hi { transform: translateY(-10px) scale(1.1); background: var(--halftone), var(--accent); filter: none; }
+#roulette.done .rl-card:not(.hi) { opacity: .25; }
+#roulette.done .rl-card.hi { animation: rlslam .5s cubic-bezier(.2,1.6,.4,1); transform: translateY(-10px) scale(1.25) rotate(-3deg); }
+@keyframes rlslam { 0% { transform: scale(2.2) rotate(-12deg); } 100% { transform: translateY(-10px) scale(1.25) rotate(-3deg); } }
+.rl-name { min-height: 1.1em; font: 400 clamp(2.4rem, 9vmin, 6rem) Bangers, sans-serif; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 7px 7px 0 var(--red); letter-spacing: .06em; }
+#roulette.done .rl-name { animation: ftxt .35s cubic-bezier(.2,1.6,.4,1); }
+.ready-side img.slam { animation: rdyslam .55s cubic-bezier(.2,1.5,.4,1); }
+@keyframes rdyslam { 0% { transform: scaleX(-1) translateX(60%) scale(1.6); opacity: 0; } 100% { transform: scaleX(-1); opacity: 1; } }

@@ -52,16 +52,9 @@
     5: { intro: "Okay dude, let's just get this over with.", combo: "Dude, I'm on fire!", taunt: "Come on, man!", win: "Dude. That was awesome.", lose: "Aw, man, this sucks.", finisher: "Alright. Finishing move!" }
   };
   const SENTENCES = [
-    ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow",
-     "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight",
-     "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch",
-     "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach",
-     "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing"],
-    ["Kenny never takes off his orange parka", "Cartman ate all the Cheesy Poofs again", "Kyle practiced typing all winter long", "Stan just wants to go home before dinner", "Butters is grounded for the whole weekend", "Welcome to the FingersBrawl championship", "The bus stop is the best arena in Colorado", "Mr Garrison said no fighting at recess", "Snow day means Kenny and Stan fight all day", "Cartman thinks his keyboard is a weapon", "Kyle says accuracy beats speed every time", "Butters brought cookies to the fight", "The whole town of South Park is watching", "My mom says I type faster than Stan", "Never bring mittens to a keyboard fight", "Hot cocoa from Tweek Bros keeps me warm", "Kenny types fast but nobody knows how", "This fight is bigger than the Super Bowl"],
-    ["Oh no, the bus is leaving!", "Wait, who ate my Cheesy Poofs?", "Kenny, put the parka down!", "Hey! That's not fair, dude.", "Ready? Set. Type!",
-     "Is that your best combo?", "Snow day! No school, just fighting.", "Mom, I'm busy. Winning!", "Dude, your typing is weak.", "Seriously? Again?",
-     "That's it, I'm going home!", "Okay, okay... one more round.", "Butters, stop apologizing!", "Whatever, I do what I want!",
-     "Type faster, the teacher is coming!", "Wow, nice combo, dude!", "Respect my keyboard skills!", "No way! Rematch, right now."]
+    ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow", "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight", "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch", "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach", "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing", "the lunch lady gave me extra tater tots", "we missed the bus again so whatever", "my dad says i should stop fighting at the bus stop", "the snow plow buried my bike last night", "i can type with my eyes closed", "the school computer lab is my dojo", "recess is the best time to settle beef", "you type like a penguin in mittens", "i had chili for lunch and i am unstoppable", "that was a lucky punch and you know it", "my combo game is getting stronger", "the principal is watching from the window", "i got detention for typing too loud", "snow pants make you slower dude", "i drank three hot chocolates for this", "this fight is going on my permanent record", "i practiced on my grandmas old typewriter", "the creek froze over so we fight here", "my keyboard is sticky from cheesy poofs", "you should have stayed home today", "i will type you into next week", "the wifi at school is terrible", "we are not friends until this fight is over", "my backpack is full of snowballs", "the counselor says talk it out but i say type it out", "your fingers are frozen solid", "the town meeting is about this fight", "i learned this move from a video game", "everybody at school is betting on me", "i can hear the bus coming so hurry up", "my mom packed me a sandwich for strength", "this is for the last slice of pizza", "i never lose a typing contest", "the snow day is not a day off for me", "my little brother types faster than you", "you blinked and i landed three punches", "winter break is for training", "the gym teacher would be proud of me"],
+    ["Kenny never takes off his orange parka", "Cartman ate all the Cheesy Poofs again", "Kyle practiced typing all winter long", "Stan just wants to go home before dinner", "Butters is grounded for the whole weekend", "Welcome to the FingersBrawl championship", "The bus stop is the best arena in Colorado", "Mr Garrison said no fighting at recess", "Snow day means Kenny and Stan fight all day", "Cartman thinks his keyboard is a weapon", "Kyle says accuracy beats speed every time", "Butters brought cookies to the fight", "The whole town of South Park is watching", "My mom says I type faster than Stan", "Never bring mittens to a keyboard fight", "Hot cocoa from Tweek Bros keeps me warm", "Kenny types fast but nobody knows how", "This fight is bigger than the Super Bowl", "Randy thinks this fight is about him", "Sharon told Stan to come home early", "Chef would have loved to see this fight", "Principal Victoria is calling our parents", "Tweek drank too much coffee before the fight", "Craig is watching from the bleachers", "Wendy is keeping score for the whole school", "Token brought snacks for everybody", "Jimmy is announcing the fight on the radio", "Timmy cheered louder than anyone", "Mr Mackey says fighting is bad", "Officer Barbrady is directing traffic again", "Kyle and Cartman have been rivals forever", "Stan wants to settle this like a gentleman", "Butters says his parents will be so mad", "Kenny says nothing but his fists talk", "The kids at South Park Elementary love a good fight", "Cartman made a betting pool behind the school", "Kyle typed his homework in record time", "Stan beat Kenny at keyboard tennis once", "Mrs Cartman made pot pies for the winner", "The Broflovskis live on a quiet snowy street", "Mr Hankey shows up every Christmas", "Starks Pond froze over last night", "City Wok has the best food in town", "The Colorado Rockies are covered in snow", "Professor Chaos is planning something evil", "Mysterion protects the town at night", "Coon and Friends meet in the basement", "Terrance and Phillip are on TV tonight", "Butters met Professor Chaos in the mirror", "Cartman wants to be the Coon forever", "Kenny came back again like nothing happened", "Ike kicked a ball across the playground", "Shelly told Stan to get lost", "Kyle wrote a long speech about friendship", "Cartman says he is just big boned", "Kenny saved the world and nobody noticed", "Butters loves his little hamster", "This round is for everybody in South Park"],
+    ["Oh no, the bus is leaving!", "Wait, who ate my Cheesy Poofs?", "Kenny, put the parka down!", "Hey! That's not fair, dude.", "Ready? Set. Type!", "Is that your best combo?", "Snow day! No school, just fighting.", "Mom, I'm busy. Winning!", "Dude, your typing is weak.", "Seriously? Again?", "That's it, I'm going home!", "Okay, okay... one more round.", "Butters, stop apologizing!", "Whatever, I do what I want!", "Type faster, the teacher is coming!", "Wow, nice combo, dude!", "Respect my keyboard skills!", "No way! Rematch, right now.", "Hey, Kyle! Your typing is weak.", "Stan, why are you just standing there?", "Ouch! That one actually hurt.", "Kenny? Are you still alive?", "Cartman, give back the Cheesy Poofs!", "Fighting is bad, okay?", "Oh hamburgers, I messed up again!", "Dude! Did you see that uppercut?", "Hold on, my mittens are stuck.", "Who invited Butters? Seriously.", "Wait... is that Mr Hankey?", "Hello? Is anyone even typing?", "You call that a punch? Ha!", "Sweet! Kickin' rad, dude.", "I'm not fat, I'm big boned!", "Ugh, my fingers are freezing.", "Don't tell my mom, okay?", "Hey, no fair! You cheated!", "Come on, man. Focus!", "Oh my God, you hit Kenny!", "Well, that escalated quickly.", "Ready or not, here I come!", "Phew, that was close!", "Okay, fine. You win this round.", "Not bad... for a beginner.", "Ha! Too slow, slowpoke!", "What? How did you type that?", "Hey! Watch the hat, dude!", "Really? A kick to the face?", "Bring it on, tough guy!", "Uh oh. Somebody call Chef.", "Wait, what's the score again?", "Nope. Not today, buddy!", "Hey, Wendy! Are you watching this?", "Dude, this is pretty messed up.", "Okay! Time for my special move.", "Yes! Combo, combo, combo!", "Go home, you're tired.", "Ugh... I need hot cocoa.", "Aw, man! My keyboard froze.", "Fine! Let's go again."]
   ];
   const TIPS = ["Every finished WORD is an attack. Long words hit harder.", "Clean words build your COMBO and fill your SPECIAL meter.",
     "When SPECIAL is full, your next word unleashes your signature move!", "Hold ↓ to block when the opponent glows red. Watch your guard meter.",
@@ -331,9 +324,13 @@
 
   /* ---------- sentences / ticker ---------- */
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const recent = (() => { try { return JSON.parse(localStorage.getItem("fb_recent") || "[]"); } catch (e) { return []; } })();
   function nextSentence() {
-    const pool = SENTENCES[G.round]; if (!G.bag || !G.bag.length) { G.bag = pool.map((s, i) => i); for (let i = G.bag.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)); [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]]; } }
-    return pool[G.bag.pop()];
+    let pool = SENTENCES[G.round].filter(x => G.mode !== "cpu" || !recent.includes(x));
+    if (pool.length < 6) pool = SENTENCES[G.round]; if (!G.bag || !G.bag.length) { G.bag = pool.map((s, i) => i); for (let i = G.bag.length - 1; i > 0; i--) { const j = Math.floor(G.rng() * (i + 1)); [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]]; } }
+    const out = pool[G.bag.pop()];
+    if (G.mode === "cpu") { recent.push(out); while (recent.length > 120) recent.shift(); try { localStorage.setItem("fb_recent", JSON.stringify(recent)); } catch (e) {} }
+    return out;
   }
   function refill() { while (G.text.length - G.pos < 90) G.text += (G.text ? " " : "") + nextSentence(); }
   function renderTape() {
@@ -401,7 +398,7 @@
     const [x, y] = contact(def);
     def.hp = Math.max(0, def.hp - h.dmg); setHp(def);
     if (G.r) { if (att === ply) G.r.dealt += h.dmg; else G.r.taken += h.dmg; }
-    if (att === opp && !h.blocked && !h.cine) { opp.meter = Math.min(1, opp.meter + .08); setMeter(opp); }
+    if (att === opp && !h.blocked && !h.cine) { ply.meter = Math.max(0, ply.meter - .04); setMeter(ply); opp.meter = Math.min(1, opp.meter + .05); setMeter(opp); }
     if (h.blocked) {
       Snd.sfx("block", .7); spawnFx("hit_spark_small", x, y, G.fs * .26);
       def.kx = dir(att) * G.fs * 1.2;
@@ -434,7 +431,7 @@
 
   /* ---------- AI (cpu mode) ---------- */
   const aiScale = () => .74 * [1, .9, .8][G.round] * aiDiff().speed;
-  const aiDiff = () => ({ easy: { speed: 1.35, dmg: .8, block: .6 }, normal: { speed: 1, dmg: 1, block: 1 }, hard: { speed: .75, dmg: 1.15, block: 1.4 } })[S.diff] || { speed: 1, dmg: 1, block: 1 };
+  const aiDiff = () => ({ easy: { speed: 1.3, dmg: .75, block: .6, meter: .7 }, normal: { speed: .92, dmg: 1.12, block: 1.15, meter: 1 }, hard: { speed: .45, dmg: 2.3, block: 2.6, meter: 1.4 } })[S.diff] || { speed: .92, dmg: 1.12, block: 1.15, meter: 1 };
   function aiPickMove() { const mix = P[opp.id].mix; let tot = 0; for (const k in mix) tot += mix[k]; let r = Math.random() * tot; for (const k in mix) { r -= mix[k]; if (r <= 0) return k; } return "jab"; }
   function aiStart(fast) {
     if (opp.meter >= 1 && !fast) { special(opp); return; }
@@ -533,7 +530,7 @@
     const clean = !G.wordErr; G.r.words++;
     if (clean) {
       G.combo++; G.r.best = Math.max(G.r.best, G.combo); setCombo(true);
-      ply.meter = Math.min(1, ply.meter + .06); setMeter(ply);
+      ply.meter = Math.min(1, ply.meter + (G.combo >= 3 ? .034 : .02)); // ultimate must be earned with clean streaks setMeter(ply);
       if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) say(ply, "combo"); }
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
@@ -684,7 +681,7 @@
       if (G.blockHeld && ply.state === "idle" && G.guard > .15) { ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); }
       G.errHeat = Math.max(0, G.errHeat - raw * .55);
       if (G.mode === "cpu" && !G.cine) {
-        opp.meter = Math.min(1, opp.meter + raw * .02); setMeter(opp);
+        opp.meter = Math.min(1, opp.meter + raw * .009 * aiDiff().meter); setMeter(opp);
         if (opp.state === "idle" && !opp.air) { G.ai -= raw; if (G.ai <= 0) aiStart(); }
         else if (opp.state === "windup") { opp.windup -= raw; if (opp.windup <= 0) aiRelease(); }
       }
@@ -837,10 +834,12 @@
     document.getElementById("selectScreen").classList.remove("active");
     renderReady(); Snd.ann("ready");
   }
+  let shownPick = 0;
   function renderReady() {
     const r = $("readyScreen"); if (!r || !r.classList.contains("active")) return;
+    const reveal = Net.theirPick && Net.theirPick !== shownPick; if (reveal) { shownPick = Net.theirPick; Snd.sfx("heavy", .9); Snd.ann("challenger"); }
     r.innerHTML = '<div class="ready-wrap"><div class="ready-side opp"><div class="who">' + (Net.theirPick ? NAMES[Net.theirPick] : "RIVAL") + '</div>' +
-      (Net.theirPick ? '<img src="' + FULL(Net.theirPick) + '" alt="">' : '<div class="who" style="top:40%">CHOOSING<span class="dots"></span></div>') +
+      (Net.theirPick ? '<img class="' + (reveal ? "slam" : "") + '" src="' + FULL(Net.theirPick) + '" alt="">' : '<div class="who" style="top:40%">CHOOSING<span class="dots"></span></div>') +
       '<div class="tag ' + (Net.theirReady ? "ok" : "") + '">' + (Net.theirReady ? "READY!" : "NOT READY") + '</div></div>' +
       '<div class="ready-side me"><div class="who">YOU · ' + NAMES[Net.myPick] + '</div><img src="' + FULL(Net.myPick) + '" alt=""><div class="tag ' + (Net.myReady ? "ok" : "") + '">' + (Net.myReady ? "READY!" : "NOT READY") + "</div></div></div>" +
       '<img class="ready-vs" src="./vs.webp" alt="VS"><button class="cbtn red ready-btn" id="rdyBtn">' + (Net.myReady ? "WAITING" : "READY!") + '</button><button class="cbtn dark ready-back" id="rdyBack">CHANGE FIGHTER</button>';
@@ -849,6 +848,28 @@
   }
   function closeReady() { const r = $("readyScreen"); r.classList.remove("active"); r.setAttribute("aria-hidden", "true"); }
   window.MP = { active: false, openLobby, pickChar };
+
+  /* ---------- single player: opponent roulette ---------- */
+  window.FBRoulette = function (oppId, plyId, done) {
+    const box = $("roulette"), strip = $("rlStrip"), nm = $("rlName");
+    const ids = [1, 2, 3, 4, 5].filter(n => n !== plyId);
+    strip.innerHTML = ids.map(n => '<div class="rl-card" data-id="' + n + '" style="--accent:' + ACCENT[n] + '"><img src="' + THUMB(n) + '" alt=""><span>' + NAMES[n] + "</span></div>").join("");
+    nm.textContent = ""; box.classList.remove("done"); box.classList.add("on");
+    const cards = [...strip.children]; let i = 0, delay = 70, steps = 0;
+    const target = ids.indexOf(oppId), total = 14 + ((target - 14 % ids.length) + ids.length) % ids.length;
+    Snd.ann("choose");
+    const step = () => {
+      cards.forEach((c, k) => c.classList.toggle("hi", k === i % ids.length));
+      Snd.sfx("hover", .7, 1 + steps * .02);
+      if (steps >= total) {
+        box.classList.add("done"); nm.textContent = NAMES[oppId] + "!"; Snd.sfx("heavy", .9); Snd.sfx("go", .6);
+        setTimeout(() => { box.classList.remove("on", "done"); done && done(); }, 1300);
+        return;
+      }
+      steps++; i++; delay *= 1.13; setTimeout(step, delay);
+    };
+    step();
+  };
 
   /* ================= INIT ================= */
   function init() {

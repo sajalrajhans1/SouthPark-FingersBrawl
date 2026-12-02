@@ -693,6 +693,8 @@
   <!-- ================= BOOT ================= -->
   <div id="boot"><img src="./logo.webp" alt="South Park FingersBrawl" /><div class="bar"><i></i></div><div class="press">PRESS ANY KEY TO START</div></div>
 
+  <div id="roulette" aria-hidden="true"><div class="rl-title">CHOOSING YOUR OPPONENT</div><div class="rl-strip" id="rlStrip"></div><div class="rl-name" id="rlName"></div></div>
+
   <!-- ================= ONLINE READY ================= -->
   <div class="screen" id="readyScreen" aria-hidden="true"></div>
 
@@ -887,7 +889,7 @@
       if (ci<0) return;
       const player=CHARS[ci];
       const others=CHARS.filter((_,n)=>n!==ci);
-      const opp=others[Math.floor(Math.random()*others.length)];
+      const opp=window.__nextOpp || others[Math.floor(Math.random()*others.length)]; window.__nextOpp=null;
       matchup={ player, opp, pPose:pickPose(player), oPose:pickPose(opp) };
       onSelect=false; onVs=true; overlayOpen=true;
       document.getElementById("mainUI").classList.add("hidden");
@@ -913,6 +915,7 @@
     document.getElementById("selConfirm").addEventListener("click", ()=>{
       if (ci < 0) return;
       if (window.MP && window.MP.active){ onSelect=false; window.MP.pickChar(ci+1); return; }
+      if (window.FBRoulette){ const others=CHARS.filter((_,n)=>n!==ci); const opp=others[Math.floor(Math.random()*others.length)]; window.__nextOpp=opp; onSelect=false; window.FBRoulette(CHARS.indexOf(opp)+1, ci+1, ()=>openVs()); return; }
       openVs();
     });
     document.getElementById("vsStart").addEventListener("click", ()=>{
