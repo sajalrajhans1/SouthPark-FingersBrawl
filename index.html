@@ -12,6 +12,7 @@
   <link rel="preload" as="image" href="./logo.webp" />
   <link rel="preload" as="image" href="./hall.webp" />
   <link rel="preload" as="image" href="./thumb1.webp" />
+  <link rel="prefetch" as="image" href="./assets/ui/lobby_bg.webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@500;700;800;900&family=Russo+One&family=Teko:wght@500;600;700&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -1042,5 +1043,13 @@
     }
   </script>
   <script src="./game.js"></script>
+  <script>
+    // warm the screen backgrounds (lobby, ready, loading, arena) while the player is on the menu, so they appear instantly
+    (function () {
+      const urls = ["./assets/ui/lobby_bg.webp", "./assets/ui/loading_bg.webp", "./assets/ui/fight_arena_background.webp"];
+      const warm = () => urls.forEach(u => { const im = new Image(); im.decoding = "async"; im.src = u; if (im.decode) im.decode().catch(() => {}); (window.__warm = window.__warm || []).push(im); });
+      if (document.readyState === "complete") setTimeout(warm, 300); else addEventListener("load", () => setTimeout(warm, 300));
+    })();
+  </script>
 </body>
 </html>

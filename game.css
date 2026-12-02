@@ -356,7 +356,7 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 .f-banner .burst { width: min(44vh, 52vw); }
 .f-tape u.sp { text-decoration: none; color: #c9ad86; }
 .f-tape .cur u.sp { color: var(--red); }
-#fight .f-arena { transition: height .42s cubic-bezier(.3,.8,.3,1); }
+#fight .f-arena { transition: height .42s cubic-bezier(.3,.8,.3,1), transform .5s cubic-bezier(.5,0,.2,1); }
 #fight.cine .f-arena { height: 100%; }
 #fight .f-panel { transition: transform .42s cubic-bezier(.3,.8,.3,1); }
 #fight.cine .f-panel { transform: translateY(110%); }
@@ -450,3 +450,11 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 /* roast videos: centred subtitles only */
 .vcap.subs { left: 50%; right: auto; transform: translateX(-50%); bottom: 11%; max-width: 86vw; text-align: center; }
 .vcap.subs i { display: inline-block; font-size: clamp(1.15rem, 3.4vmin, 2.2rem); border-left: 0; border-radius: 12px; padding: .35em .9em; background: rgba(0,0,0,.72); margin: 0; }
+
+/* ultimate build-up camera */
+.f-cam.focus { transition: transform .55s cubic-bezier(.5,0,.2,1); }
+#fight.ultcam .f-hud { opacity: 0; transition: opacity .25s; }
+#fight.cine .ult.show { opacity: 1; }
+.ult.burst .ult-bar { animation: fpulse2 .18s ease-in-out infinite alternate; box-shadow: 4px 4px 0 var(--ink), 0 0 30px 10px rgba(255,207,46,1); }
+.ult.burst b { background: var(--red); }
+.ult.burst span { opacity: 1; animation: blinkPress .3s steps(2) infinite; }

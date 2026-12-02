@@ -269,6 +269,17 @@
   const camR = () => G.W * .32; // how far the world extends past each screen edge
   const bounds = () => [-camR() + G.fs * .42, G.W + camR() - G.fs * .42];
   const scr = x => x - G.camX + G.W / 2; // world x -> screen x
+  // camera move: translate + scale `box` so the centre of `target` lands in the middle of the screen
+  function focusOn(box, target, s) {
+    box.style.transformOrigin = "0 0";
+    const b = box.getBoundingClientRect(), t = target.getBoundingClientRect(), root = el.root.getBoundingClientRect();
+    const px = t.left - b.left + t.width / 2, py = t.top - b.top + t.height / 2;      // target centre in box space (box is unscaled here)
+    const cx = root.width / 2 - (b.left - root.left), cy = root.height / 2 - (b.top - root.top);
+    // never pan past the edge of the box: the scaled box must still cover the whole screen
+    const tx = clamp(cx - s * px, root.width - (b.left - root.left) - s * b.width, -(b.left - root.left));
+    const ty = clamp(cy - s * py, root.height - (b.top - root.top) - s * b.height, -(b.top - root.top));
+    box.style.transform = "translate(" + tx.toFixed(1) + "px," + ty.toFixed(1) + "px) scale(" + s + ")";
+  }
   function spinStart(f, axis, amt, dur) { f.spin = { axis, amt, dur, t: 0 }; }
   function spinStop(f) { f.spin = null; f.el.style.setProperty("--rot", "0deg"); f.el.style.setProperty("--ry", "0deg"); }
   function motion(dt) {
@@ -531,15 +542,17 @@
   }
   function special(att, opts = {}) {
     const def = other(att), finisher = !!opts.finisher;
-    att.meter = 0; setMeter(att); G.cine = true; att.el.classList.add("aura");
+    att.meter = 0; G.cine = true; // the bar stays visually full until the camera has shown it off
     if (G.mode === "host" && !opts.remote) Net.send({ t: "special", a: att === ply ? "H" : "G", finisher });
     if (G.mode === "guest" && !opts.remote && att === ply) Net.send({ t: "special" });
     if (att.pendingHit) att.pendingHit = null;
     if (def.state === "windup") { def.windup = 0; def.el.classList.remove("tele"); }
     def.dashTo = null; if (!def.air && def.state !== "down") toIdle(def);
     const hasVid = VIDS.has("special_" + att.id);
-    cutin(att); Snd.sfx("charge", .9); Snd.ann("special"); setTimeout(() => say(att, "finisher"), 500); el.vig.classList.add("on");
-    el.root.classList.add("cine"); // typing panel slides away for the cinematic
+    const meter = att === opp ? el.spL : el.spR;
+    // build-up: panel drops -> camera pushes in on the fighter -> swings to their full ultimate bar -> strip -> cutscene
+    Snd.sfx("charge", .9); el.vig.classList.add("on");
+    el.root.classList.add("cine", "ultcam"); meter.classList.add("show");
     const auth = isAuth();
     const base = finisher ? null : [5, 6, 8];
     const steps = [
@@ -547,7 +560,7 @@
       [1.6, () => { startAttack(att, "upper", { auth, cine: true, dmg: base ? base[1] : 0, noKo: true, speed: 1.3 }); }],
       [2.15, () => { el.cam.classList.add("zoom"); startAttack(att, "heavy", { auth, cine: true, last: finisher || def.hp <= base[2], big: true, noKo: true, dmg: finisher ? Math.max(def.hp, 1) : base[2], speed: 1.2 }); }],
       [2.9, () => {
-        el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s"); el.vig.classList.remove("on"); att.el.classList.remove("aura");
+        el.speed.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.vig.classList.remove("on"); att.el.classList.remove("aura");
         if (G.state === "playing" && auth && def.hp <= 0) { G.cine = false; endRound("ko"); return; }
         if (G.state === "playing") el.root.classList.remove("cine"); // panel slides back up...
       }],
@@ -556,12 +569,24 @@
         if (opts.done) opts.done();
       }]
     ];
-    if (hasVid) { // 1) "ULTIMATE MOVE" strip  2) full-screen cutscene  3) the hits land
-      G.seq = { t: 0, i: 0, steps: [[1.25, () => {
+    const T = 2.35; // when the strip slams in
+    const build = [
+      [.45, () => { // push in on the attacker
+        focusOn(el.cam, att.img, 1.7); el.cam.classList.add("focus"); att.el.classList.add("aura"); Snd.sfx("whoosh_big", .6); Snd.ann("special"); say(att, "finisher");
+      }],
+      [1.35, () => { // swing over to their glowing ultimate bar
+        el.cam.classList.remove("focus"); el.cam.style.transform = ""; focusOn(el.arena, meter, 2); meter.classList.add("burst"); Snd.sfx("whoosh_big", .55); Snd.sfx("combo", .7);
+      }],
+      [2.15, () => { el.arena.style.transform = ""; flash(); }], // snap back out
+      [T, () => { setMeter(att); meter.classList.remove("show", "burst"); el.root.classList.remove("ultcam"); cutin(att); Snd.sfx("whoosh_big", .7); }]
+    ];
+    const shift = (list, d) => list.map(([t, f]) => [t + d, f]);
+    if (hasVid) { // 1) build-up  2) "ULTIMATE MOVE" strip  3) full-screen cutscene  4) the hits land
+      G.seq = { t: 0, i: 0, steps: build.concat([[T + 1.25, () => {
         el.cut.classList.remove("on"); G.seq = null;
         playVideo("special_" + att.id, { kicker: "ULTIMATE MOVE", title: SPECIAL[att.id], accent: ACCENT[att.id], hold: true, onEnd: () => wipe(() => { hideVid(); G.seq = { t: .95, steps, i: 0 }; }, ACCENT[att.id]) });
-      }]] };
-    } else G.seq = { t: 0, steps, i: 0 };
+      }]]) };
+    } else G.seq = { t: 0, i: 0, steps: build.concat(shift(steps, T)) };
   }
 
   /* ---------- blocking ---------- */
@@ -602,7 +627,7 @@
     const clean = !G.wordErr; G.r.words++;
     if (clean) {
       G.combo++; G.r.best = Math.max(G.r.best, G.combo); setCombo(true);
-      ply.meter = Math.min(1, ply.meter + (G.combo >= 3 ? .034 : .02)); // ultimate must be earned with clean streaks setMeter(ply);
+      ply.meter = Math.min(1, ply.meter + (G.combo >= 3 ? .034 : .02)); setMeter(ply); // ultimate must be earned with clean streaks
       if (G.combo >= 5 && G.combo % 5 === 0) { pop(G.combo + " HIT COMBO!", ply.x); Snd.sfx("combo", .6); if (G.combo % 10 === 0) say(ply, "combo"); }
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
@@ -635,7 +660,7 @@
   function phaseIntro(i, seed) {
     G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
     G.seed = seed; G.rng = mulberry(seed + i * 977); G.text = ""; G.pos = 0; G.wordStarted = false;
-    hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s");
+    hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.cam.style.transform = el.arena.style.transform = ""; el.root.classList.remove("ultcam"); [el.spL, el.spR].forEach(m => m.classList.remove("show", "burst"));
     el.round.textContent = ROUNDS[i].name; el.timer.textContent = ROUND_TIME; el.timer.classList.remove("hurry");
     el.tape.innerHTML = ""; el.ticker.classList.add("off");
     G.t = 0; G.tlI = 0;
