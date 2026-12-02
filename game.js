@@ -85,6 +85,8 @@
   const VIDS = new Set(/*VID_LIST*/["roast_1", "roast_2", "roast_3", "roast_4", "roast_5", "special_1", "special_2", "special_3", "special_4", "special_5"]);
   const ROAST_TXT = { 1: "Mmph mmph! (Translation: you type like a snail!)", 2: "Gee fellas, I don't wanna be mean, but you type like my grandma!",
     3: "Dude, you type with two fingers. Seriously?", 4: "Your typing is weak! Respect my keyboard skills!", 5: "Dude, you type slower than the school bus." };
+  // end-of-match finisher cutscenes: fin_<winner>_<loser>
+  [1, 2, 3, 4, 5].forEach(w => [1, 2, 3, 4, 5].forEach(l => { if (w !== l) VIDS.add("fin_" + w + "_" + l); }));
   const vidBlob = {};
   function loadVideo(name) {
     if (!VIDS.has(name)) return Promise.resolve();
@@ -122,7 +124,7 @@
     // a line that waited longer than `wait` seconds is dropped instead of being said late
     q: [], cur: null, held: false,
     voice(char, key, wait = 2.5) { if (VO.has("vo_" + char + "_" + key)) this._q("./assets/audio/vo/vo_" + char + "_" + key + ".mp3", wait); },
-    ann(key, wait = 4) { if (VO.has("ann_" + key)) this._q("./assets/audio/vo/ann_" + key + ".mp3", wait); },
+    ann(key, wait = 4) { if (VO.has("ann_" + key)) this._q("./assets/audio/vo/ann_" + key + (key === "ko" ? "_big.mp3" : ".mp3"), wait); },
     _q(url, wait) { if (!this.unlocked || !S.voice) return; this.q.push({ url, t: performance.now(), wait: wait * 1000 }); this._next(); },
     _next() {
       if (this.cur || this.held) return;
@@ -587,7 +589,7 @@
     const box = $("fVideo"), v = $("fVid");
     $("vCap").className = "vcap" + (o.subs ? " subs" : "");
     $("vCap").innerHTML = (o.kicker ? "<small>" + o.kicker + "</small>" : "") + (o.title ? "<b>" + o.title + "</b>" : "") + (o.line ? "<i>" + o.line + "</i>" : "");
-    box.style.setProperty("--accent", o.accent || "#e0241b");
+    box.style.setProperty("--accent", o.accent || "#e0241b"); box.classList.toggle("noskip", G.mode !== "cpu");
     v.muted = !o.audio; v.volume = S.voice / 100; v.currentTime = 0;
     v.src = vidBlob[name] || ("./assets/video/" + name + ".mp4");
     G.vid = { end: o.onEnd, lastT: -1, stall: 0 };
@@ -605,6 +607,7 @@
     setTimeout(() => w.classList.remove("go"), 1000);
   }
   const hideVid = () => $("fVideo").classList.remove("on");
+  function dropVid() { if (!G.vid) return; G.vid = null; const v = $("fVid"); v.pause(); v.onended = v.onerror = null; Snd.hold(false); hideVid(); }
   /* ---------- specials & finishers ---------- */
   function cutin(f) {
     el.cut.classList.toggle("right", f === ply); el.cut.style.setProperty("--accent", ACCENT[f.id]);
@@ -728,7 +731,8 @@
   }
   function onKey(e) {
     if (!G.on) return;
-    if (G.vid) { if (["Enter", " ", "Escape"].includes(e.key)) { e.preventDefault(); G.vid.finish(); } else e.preventDefault(); return; }
+    // offline you can skip a cutscene; online both players always watch it through so neither gets ahead of the other
+    if (G.vid) { e.preventDefault(); if (G.mode === "cpu" && ["Enter", " ", "Escape"].includes(e.key)) G.vid.finish(); return; }
     if (e.key === "Escape") { e.preventDefault(); if (G.paused) resume(); else if (["intro", "intro0", "playing", "ending"].includes(G.state)) pause(); return; }
     if (G.paused) return;
     if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -757,8 +761,8 @@
     if (i === 0 && !G.roasted && VIDS.has("roast_" + opp.id) && VIDS.has("roast_" + ply.id)) {
       G.roasted = true; G.state = "intro0"; el.hud.classList.add("hide"); el.root.classList.add("cine"); G.tl = []; 
       playVideo("roast_" + opp.id, { subs: true, line: "“" + ROAST_TXT[opp.id] + "”", accent: ACCENT[opp.id], audio: true, hold: true,
-        onEnd: () => wipe(() => playVideo("roast_" + ply.id, { subs: true, line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, hold: true,
-          onEnd: () => wipe(() => { hideVid(); phaseIntro(0, seed); }, "#ffcf2e", "FIGHT!") }), ACCENT[ply.id], "VS") });
+        onEnd: () => wipe(() => { if (G.state !== "intro0") return; playVideo("roast_" + ply.id, { subs: true, line: "“" + ROAST_TXT[ply.id] + "”", accent: ACCENT[ply.id], audio: true, hold: true,
+          onEnd: () => wipe(() => { if (G.state !== "intro0") return; hideVid(); phaseIntro(0, seed); }, "#ffcf2e", "FIGHT!") }); }, ACCENT[ply.id], "VS") });
       return;
     }
     if (i === 0) {
@@ -778,6 +782,13 @@
       G.tl = [[0, () => { banner(ROUNDS[i].name, ROUNDS[i].sub); Snd.ann(ROUNDS[i].ann); Snd.sfx("bell", .6); }], [1.4, () => { banner("FIGHT!"); Snd.ann("fight"); Snd.sfx("go", .8); flash(); }], [2.0, beginPlay]];
     }
   }
+  // online guest whose intro ran slower than the host's (slow video load): skip to the fight so both start together
+  function guestCatchUp() {
+    if (G.vid || G.state === "intro0" && G.roasted && !G.tl.length) { dropVid(); G.state = "intro0"; }
+    el.hud.classList.remove("hide"); el.ncL.classList.remove("on"); el.ncR.classList.remove("on");
+    for (const f of [opp, ply]) { f.dashTo = null; f.x = G.W / 2 - dir(f) * homeGap() / 2; }
+    G.tl = []; beginPlay();
+  }
   function beginPlay() {
     hideBanner(); G.state = "playing"; G.ai = rand(...P[opp.id].ai) * aiScale() * .7; el.root.classList.remove("cine");
     el.ticker.classList.remove("off"); refill(); renderTape(); updStats();
@@ -795,14 +806,21 @@
     const W = winner === "ply" ? ply : winner === "opp" ? opp : null;
     if (reason === "ko") {
       const L = W ? other(W) : null; if (L && L.state !== "down") knockdown(L, W);
-      G.tl = [[.7, () => { banner("K.O.!", null, true); Snd.ann("ko"); }]].concat(roundEnd(W, 2.4));
+      G.tl = [[.7, koSlam]].concat(roundEnd(W, 2.6));
     } else {
       Snd.sfx("bell", .8);
       G.tl = W
-        ? [[0, () => { banner("TIME!", "", true); Snd.ann("time"); }], [1.1, () => { hideBanner(); special(W, { finisher: true, remote: G.mode === "guest" }); }], [4.4, () => { banner("K.O.!", null, true); Snd.ann("ko"); }]].concat(roundEnd(W, 5.6))
+        ? [[0, () => { banner("TIME!", "", true); Snd.ann("time"); }], [1.1, () => { hideBanner(); special(W, { finisher: true, remote: G.mode === "guest" }); }], [4.4, koSlam]].concat(roundEnd(W, 5.8))
         : [[0, () => { banner("TIME!", "DRAW", true); Snd.ann("time"); }]].concat(roundEnd(null, 2.4));
     }
     G.tlI = 0;
+  }
+  // K.O.! graphic slams onto the screen: shake, flash, boom, the big announcer call
+  function koSlam() {
+    hideBanner(); const k = $("fKO");
+    k.classList.remove("on"); void k.offsetWidth; k.classList.add("on");
+    Snd.ann("ko", 2); Snd.sfx("ko", 1); setTimeout(() => { Snd.sfx("heavy", .9); shake(true); flash(); }, 170);
+    clearTimeout(k._t); k._t = setTimeout(() => k.classList.remove("on"), 1900);
   }
   function winPose(W, quiet) { hideBanner(); W.state = "win"; play(W, "win", { fps: 3, loop: true }); if (!quiet) say(W, "win"); W.dashTo = null; }
   // who wins the match: most rounds, then most damage dealt
@@ -827,10 +845,19 @@
     if (G.round < 2) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
     const m = matchOutcome(), M = m === "ply" ? ply : m === "opp" ? opp : null;
     if (!M) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
+    const fin = "fin_" + M.id + "_" + other(M).id;
+    if (VIDS.has(fin)) return [[t, () => { if (W === M) winPose(M, true); }], [t + 1.1, () => finisherScene(M, fin)]];
     const crown = () => { hideBanner(); banner("WINNER!", NAMES[M.id] + " TAKES THE MATCH " + score(m) + "–" + score(m === "ply" ? "opp" : "ply")); confetti(); flash(); Snd.sfx("combo", .8); };
     if (W === M) return [[t, () => winPose(M)], [t + .4, crown], [t + 4.2, afterRound]];
     // the match winner lost this last round: they stay down on the ground, nobody celebrates, straight into the winner screen
     return [[t + 1.2, afterRound]];
+  }
+  // the match winner finishes the loser off in a full-screen cutscene, then fade into the winner screen
+  function finisherScene(M, name) {
+    fadeTo(() => {
+      hideBanner(); $("fKO").classList.remove("on");
+      playVideo(name, { audio: true, hold: true, accent: ACCENT[M.id], onEnd: () => fadeTo(() => { hideVid(); finalCard(); }) });
+    });
   }
   function afterRound() {
     hideBanner();
@@ -950,6 +977,7 @@
     await new Promise(r => setTimeout(r, Math.max(0, 2200 - (performance.now() - t0))));
     if (!G.on) return;
     loadVideo("special_" + pid); loadVideo("special_" + oid); // ultimates finish downloading in the background
+    loadVideo("fin_" + pid + "_" + oid); loadVideo("fin_" + oid + "_" + pid); // either fighter's end-of-match finisher
     layout();
     if (G.mode === "cpu") { el.loading.classList.remove("on"); phaseIntro(0, G.seed); return; }
     // online: wait for both sides to finish loading
@@ -983,7 +1011,7 @@
   function onConn(c) {
     Net.conn = c;
     c.on("data", onMsg);
-    c.on("close", () => { if (G.on) { showCard('<div class="c-kicker">CONNECTION LOST</div><div class="c-head lose">RIVAL LEFT!</div><div class="c-btns"><button class="cbtn dark" id="cMenu2">MAIN MENU</button></div>'); $("cMenu2").onclick = () => { stop(); window.FBNav.toMenu(); }; G.state = "final"; } else { lobbyStatus("RIVAL DISCONNECTED", true); } Net.conn = null; });
+    c.on("close", () => { if (G.on && G.round === 2 && (G.state === "ending" || G.state === "final")) { Net.conn = null; return; } if (G.on) { showCard('<div class="c-kicker">CONNECTION LOST</div><div class="c-head lose">RIVAL LEFT!</div><div class="c-btns"><button class="cbtn dark" id="cMenu2">MAIN MENU</button></div>'); $("cMenu2").onclick = () => { stop(); window.FBNav.toMenu(); }; G.state = "final"; } else { lobbyStatus("RIVAL DISCONNECTED", true); } Net.conn = null; });
     const ready = () => { Snd.ann("challenger"); Snd.sfx("go", .7); lobbyStatus("CONNECTED! PICK YOUR FIGHTER"); setTimeout(() => { closeMulti(); window.MP.active = true; window.FBNav.toSelect(); }, 900); };
     if (c.open) ready(); else c.on("open", ready);
   }
@@ -995,13 +1023,13 @@
       case "go_match": startMatch(Net.myPick, Net.theirPick, { mode: "guest", seed: m.seed }); closeReady(); break;
       case "loaded": Net.loadedThem = true; Net.tryBegin(); break;
       case "begin": beginOnline(); break;
-      case "go": if (G.mode === "guest" && G.state !== "playing") beginPlay(); break;
+      case "go": if (G.mode === "guest" && G.state !== "playing") guestCatchUp(); break;
       case "intro": if (G.mode === "guest") phaseIntro(m.i, G.seed); break;
       case "tick": if (G.mode === "guest") { G.timeLeft = m.s; el.timer.textContent = m.s; el.timer.classList.toggle("hurry", m.s <= 5); } break;
       case "blk": G.remoteBlock = m.on; opp.el.classList.toggle("guard", m.on); break; // their typing rhythm is their guard
       case "atk": if (G.mode === "host" && G.state === "playing" && !G.cine) startAttack(opp, m.mv, { auth: true, mult: m.mult }); break; // guest attacked
       case "anim": if (G.mode === "guest" && !G.cine) startAttack(opp, m.mv, { auth: false }); break; // host attacked
-      case "hit": if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last, big: m.big }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
+      case "hit": if (G.mode === "guest") { if (G.vid && G.state !== "ending") G.vid.finish(); const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last, big: m.big }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
       case "special":
         if (G.mode === "host" && m.a === undefined) { if (G.state === "playing" && !G.cine) special(opp, { remote: true }); }
         else if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; if (!(m.finisher)) special(att, { remote: true }); }
@@ -1106,6 +1134,6 @@
     el.arena.addEventListener("transitionend", e => { if (e.target === el.arena && G.on) layout(); });
     hookMenus(); applySettings(); boot();
   }
-  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, f: () => ({ ply, opp }), atk: (who, mv) => startAttack(who === "p" ? ply : opp, mv, { auth: true }), sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
+  window.FB = { startMatch, preload: (a, b) => preload(a, b), active: () => G.on, _G: G, _t: { typeChar, catchUp: () => guestCatchUp(), f: () => ({ ply, opp }), atk: (who, mv) => startAttack(who === "p" ? ply : opp, mv, { auth: true }), sim(sec) { for (let i = 0; i < sec * 60; i++) tick(1 / 60); } } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

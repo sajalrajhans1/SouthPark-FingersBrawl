@@ -531,3 +531,23 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 .f-fade.on { opacity: 1; }
 /* guard meter lights up while your clean typing is guarding you */
 .f-guard.on { box-shadow: 0 0 0 2px #7cc7ff, 0 0 12px #7cc7ff; }
+
+/* K.O.! slam: drops in huge and blurred, hits the screen, wobbles, holds, then bursts away */
+.f-ko { position: absolute; inset: 0; z-index: 32; display: grid; place-items: center; pointer-events: none; background: radial-gradient(circle, rgba(0,0,0,0) 35%, rgba(0,0,0,.45) 100%); opacity: 0; }
+/* sized to the arena, never upscaled past the art; only transform/opacity animate so it stays crisp */
+.f-ko img { width: min(36vw, 64vh); max-width: 700px; height: auto; opacity: 0; transform-origin: 50% 55%; }
+.f-ko.on { animation: koBg 1.9s ease forwards; }
+.f-ko.on img { animation: koSlam 1.9s cubic-bezier(.2,1,.3,1) forwards; }
+@keyframes koBg { 0% { opacity: 0 } 8% { opacity: 1 } 80% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes koSlam {
+  0% { opacity: 0; transform: scale(1.9) rotate(-10deg); }
+  8% { opacity: 1; transform: scale(.9) rotate(3deg); }
+  13% { transform: scale(1.06) rotate(-2deg); }
+  18% { transform: scale(.98) rotate(1deg); }
+  23%, 80% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(1.15) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) { .f-ko.on img { animation-duration: 1.9s; animation-timing-function: steps(2); } }
+
+/* online cutscenes play through for both players */
+.f-video.noskip .vskip { display: none; }
