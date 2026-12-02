@@ -458,3 +458,9 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 .ult.burst .ult-bar { animation: fpulse2 .18s ease-in-out infinite alternate; box-shadow: 4px 4px 0 var(--ink), 0 0 30px 10px rgba(255,207,46,1); }
 .ult.burst b { background: var(--red); }
 .ult.burst span { opacity: 1; animation: blinkPress .3s steps(2) infinite; }
+
+/* match-winner confetti */
+.confetti { position: absolute; inset: 0; z-index: 34; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -4%; width: 10px; height: 16px; border: 2px solid var(--ink); border-radius: 2px; animation: confettiFall 3s cubic-bezier(.3,.6,.5,1) both; }
+@keyframes confettiFall { from { transform: translate(0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } to { transform: translate(var(--dx), 108vh) rotate(var(--r)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }

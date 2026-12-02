@@ -63,6 +63,10 @@
     4: { intro: "Respect my typing skills!", combo: "Hehe, I'm a typing genius!", taunt: "Hehe, sweet!", win: "I am the champion! Hehehe!", lose: "Screw you guys, I'm going home!", finisher: "Time for my ultimate move!" },
     5: { intro: "Okay dude, let's just get this over with.", combo: "Dude, I'm on fire!", taunt: "Come on, man!", win: "Dude. That was awesome.", lose: "Aw, man, this sucks.", finisher: "Alright. Finishing move!" }
   };
+  // said by the match winner when the other kid only took the last round
+  const PITY = { 1: "Mmph mmph! (I let you have that one. Felt bad for you!)", 2: "Aw, I let you win that one, 'cause I felt real bad for ya!",
+    3: "Dude, I let you have that round. I felt sorry for you.", 4: "I gave you that one because you're so pathetic. You're welcome!",
+    5: "I let you win that one, man. You kinda looked like you needed it." };
   const ROASTS = {"1": ["Mmph mmph! (Is that all you got?)", "Mmmph! (My grandma types faster!)", "Mmph mmph! (You fight like you're asleep!)", "Heh heh, mmph! (Stay down!)", "Mmph? (Typo city, huh?)"], "2": ["Oh geez, I'm sorry, but you kinda type like a turtle!", "Gee, fellas, am I actually winning this?", "Golly, you're getting beat by me! That's embarrassing!", "My dad says never kick a guy when he's down. Oops!", "Wow, you're slower than my hamster!"], "3": ["Dude, learn to use a keyboard!", "Wow, your accuracy is seriously terrible.", "Is that it? I've seen better typing from my little brother!", "Facts don't care about your typos, dude!", "You're getting schooled, and it's not even a school day!"], "4": ["Hehe, you are so weak, it's hilarious!", "Ha! Look at you! Poor, sad, slow little typer!", "Whatever! I'm awesome, you're not.", "Seriously? You call that typing? Hehehe!", "Cry about it! Go home to your mommy!"], "5": ["Dude, you're getting destroyed right now.", "Come on, man, at least try to keep up.", "Wow. That was actually kinda sad.", "Dude, maybe stick to video games.", "Your fingers are frozen, man. Just give up."]};
   const SENTENCES = [
     ["the snow is falling on the bus stop again", "cheesy poofs are the best snack in town", "type fast and punch even faster", "the bus is late so we fight in the snow", "my mittens are wet but my fingers are fast", "nobody beats me at recess", "you cannot dodge my keyboard combo", "the whole town is watching this fight", "hot cocoa tastes better after a victory", "i trained all winter for this moment", "snowballs are for amateurs", "every word i type is another punch", "this is the greatest fight in school history", "the teacher said no fighting but here we are", "keep calm and type faster", "the snowman is my coach", "you just got typed on", "this keyboard has seen things", "my fingers are warmed up now", "go home and practice your typing", "the lunch lady gave me extra tater tots", "we missed the bus again so whatever", "my dad says i should stop fighting at the bus stop", "the snow plow buried my bike last night", "i can type with my eyes closed", "the school computer lab is my dojo", "recess is the best time to settle beef", "you type like a penguin in mittens", "i had chili for lunch and i am unstoppable", "that was a lucky punch and you know it", "my combo game is getting stronger", "the principal is watching from the window", "i got detention for typing too loud", "snow pants make you slower dude", "i drank three hot chocolates for this", "this fight is going on my permanent record", "i practiced on my grandmas old typewriter", "the creek froze over so we fight here", "my keyboard is sticky from cheesy poofs", "you should have stayed home today", "i will type you into next week", "the wifi at school is terrible", "we are not friends until this fight is over", "my backpack is full of snowballs", "the counselor says talk it out but i say type it out", "your fingers are frozen solid", "the town meeting is about this fight", "i learned this move from a video game", "everybody at school is betting on me", "i can hear the bus coming so hurry up", "my mom packed me a sandwich for strength", "this is for the last slice of pizza", "i never lose a typing contest", "the snow day is not a day off for me", "my little brother types faster than you", "you blinked and i landed three punches", "winter break is for training", "the gym teacher would be proud of me"],
@@ -90,7 +94,7 @@
     if (vidBlob[name]) return Promise.resolve();
     return fetch("./assets/video/" + name + ".mp4").then(r => r.ok ? r.blob() : null).then(b => { if (b) vidBlob[name] = URL.createObjectURL(b); }).catch(() => {});
   }
-  const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_roast1", "vo_1_roast2", "vo_1_roast3", "vo_1_roast4", "vo_1_roast5", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_roast1", "vo_2_roast2", "vo_2_roast3", "vo_2_roast4", "vo_2_roast5", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_roast1", "vo_3_roast2", "vo_3_roast3", "vo_3_roast4", "vo_3_roast5", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_roast1", "vo_4_roast2", "vo_4_roast3", "vo_4_roast4", "vo_4_roast5", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_roast1", "vo_5_roast2", "vo_5_roast3", "vo_5_roast4", "vo_5_roast5", "vo_5_taunt", "vo_5_win"]);
+  const VO = new Set(/*VO_LIST*/["ann_challenger", "ann_choose", "ann_combo", "ann_draw", "ann_fight", "ann_ko", "ann_matchcomplete", "ann_n1", "ann_n2", "ann_n3", "ann_n4", "ann_n5", "ann_nextround", "ann_perfect", "ann_ready", "ann_round1", "ann_round2", "ann_round3", "ann_special", "ann_time", "ann_waiting", "ann_welcome", "ann_youlose", "ann_youwin", "vo_1_combo", "vo_1_finisher", "vo_1_intro", "vo_1_lose", "vo_1_pity", "vo_1_roast1", "vo_1_roast2", "vo_1_roast3", "vo_1_roast4", "vo_1_roast5", "vo_1_taunt", "vo_1_win", "vo_2_combo", "vo_2_finisher", "vo_2_intro", "vo_2_lose", "vo_2_pity", "vo_2_roast1", "vo_2_roast2", "vo_2_roast3", "vo_2_roast4", "vo_2_roast5", "vo_2_taunt", "vo_2_win", "vo_3_combo", "vo_3_finisher", "vo_3_intro", "vo_3_lose", "vo_3_pity", "vo_3_roast1", "vo_3_roast2", "vo_3_roast3", "vo_3_roast4", "vo_3_roast5", "vo_3_taunt", "vo_3_win", "vo_4_combo", "vo_4_finisher", "vo_4_intro", "vo_4_lose", "vo_4_pity", "vo_4_roast1", "vo_4_roast2", "vo_4_roast3", "vo_4_roast4", "vo_4_roast5", "vo_4_taunt", "vo_4_win", "vo_5_combo", "vo_5_finisher", "vo_5_intro", "vo_5_lose", "vo_5_pity", "vo_5_roast1", "vo_5_roast2", "vo_5_roast3", "vo_5_roast4", "vo_5_roast5", "vo_5_taunt", "vo_5_win"]);
   const SFX = ["light", "heavy", "whoosh", "whoosh_big", "kick", "block", "fall", "charge", "ko", "slap", "click", "hover", "beep", "key", "go", "bell", "combo", "error", "fanfare", "sadtrombone"];
   const Snd = {
     ctx: null, buf: {}, music: null, musicName: "", voiceEl: null, annEl: null, unlocked: false,
@@ -707,16 +711,49 @@
     const W = winner === "ply" ? ply : winner === "opp" ? opp : null;
     if (reason === "ko") {
       const L = W ? other(W) : null; if (L && L.state !== "down") knockdown(L, W);
-      G.tl = [[.7, () => { banner("K.O.!", null, true); Snd.ann("ko"); }], [2.4, () => { if (W) { winPose(W); } }], [4.2, afterRound]];
+      G.tl = [[.7, () => { banner("K.O.!", null, true); Snd.ann("ko"); }]].concat(roundEnd(W, 2.4));
     } else {
       Snd.sfx("bell", .8);
       G.tl = W
-        ? [[0, () => { banner("TIME!", "", true); Snd.ann("time"); }], [1.1, () => { hideBanner(); special(W, { finisher: true, remote: G.mode === "guest" }); }], [4.4, () => { banner("K.O.!", null, true); Snd.ann("ko"); }], [5.6, () => winPose(W)], [7.2, afterRound]]
-        : [[0, () => { banner("TIME!", "DRAW", true); Snd.ann("time"); }], [2.4, afterRound]];
+        ? [[0, () => { banner("TIME!", "", true); Snd.ann("time"); }], [1.1, () => { hideBanner(); special(W, { finisher: true, remote: G.mode === "guest" }); }], [4.4, () => { banner("K.O.!", null, true); Snd.ann("ko"); }]].concat(roundEnd(W, 5.6))
+        : [[0, () => { banner("TIME!", "DRAW", true); Snd.ann("time"); }]].concat(roundEnd(null, 2.4));
     }
     G.tlI = 0;
   }
-  function winPose(W) { hideBanner(); W.state = "win"; play(W, "win", { fps: 3, loop: true }); say(W, "win"); W.dashTo = null; }
+  function winPose(W, quiet) { hideBanner(); W.state = "win"; play(W, "win", { fps: 3, loop: true }); if (!quiet) say(W, "win"); W.dashTo = null; }
+  // who wins the match: most rounds, then most damage dealt
+  function matchOutcome() {
+    const R = G.rounds, pw = score("ply"), ow = score("opp"), dealt = R.reduce((s, r) => s + r.dealt, 0), taken = R.reduce((s, r) => s + r.taken, 0);
+    return pw > ow ? "ply" : ow > pw ? "opp" : dealt > taken ? "ply" : taken > dealt ? "opp" : "draw";
+  }
+  function rise(f) { f.el.classList.remove("ko"); f.air = false; f.y = 0; f.vy = 0; f.kx = 0; toIdle(f); }
+  function confetti() {
+    const box = document.createElement("div"); box.className = "confetti";
+    const cols = ["#ffcf2e", "#e0241b", "#2e9e4f", "#3a7bd5", "#ffffff", "#ff7a00"];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement("i");
+      c.style.left = rand(0, 100).toFixed(1) + "%"; c.style.background = cols[i % cols.length];
+      c.style.animationDelay = rand(0, .9).toFixed(2) + "s"; c.style.animationDuration = rand(2.2, 3.6).toFixed(2) + "s";
+      c.style.setProperty("--dx", rand(-80, 80).toFixed(0) + "px"); c.style.setProperty("--r", rand(360, 1080).toFixed(0) + "deg");
+      box.appendChild(c);
+    }
+    el.root.appendChild(box); setTimeout(() => box.remove(), 5200);
+  }
+  // end-of-round beats; on the last round the celebration belongs to whoever won the MATCH
+  function roundEnd(W, t) {
+    if (G.round < 2) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
+    const m = matchOutcome(), M = m === "ply" ? ply : m === "opp" ? opp : null;
+    if (!M) return W ? [[t, () => winPose(W)], [t + 1.8, afterRound]] : [[t, afterRound]];
+    const crown = () => { hideBanner(); banner("WINNER!", NAMES[M.id] + " TAKES THE MATCH " + score(m) + "–" + score(m === "ply" ? "opp" : "ply")); confetti(); flash(); Snd.sfx("combo", .8); };
+    if (W === M) return [[t, () => winPose(M)], [t + .5, crown], [t + 3.4, afterRound]];
+    // the match loser only took the last round: no celebration for them; the real winner gets up, takes the crown and rubs it in
+    return [
+      [t, () => { if (W) { W.state = "idle"; toIdle(W); } if (M.state === "down" || M.el.classList.contains("ko")) rise(M); }],
+      [t + .5, () => { winPose(M, true); crown(); }],
+      [t + 1.3, () => { bubble(M, PITY[M.id], 3.6); Snd.voice(M.id, "pity"); }],
+      [t + 5.2, afterRound]
+    ];
+  }
   function afterRound() {
     hideBanner();
     if (G.round < 2) roundCard(); else finalCard();
@@ -737,7 +774,7 @@
   function finalCard() {
     const R = G.rounds, sum = k => R.reduce((s, r) => s + r[k], 0);
     const pw = score("ply"), ow = score("opp"), dealt = Math.round(sum("dealt")), taken = Math.round(sum("taken"));
-    const out = pw > ow ? "ply" : ow > pw ? "opp" : dealt > taken ? "ply" : taken > dealt ? "opp" : "draw";
+    const out = matchOutcome();
     const head = out === "ply" ? ["VICTORY!", "win", pick1(["You typed them into the snow!", "Fingers of fury, dude!", "Absolutely brutal typing."])]
       : out === "opp" ? ["DEFEATED!", "lose", pick1(["Your fingers need a snow day.", "Maybe practice at recess?", "Get up. Type again."])] : ["DRAW!", "draw", "Nobody wins. Everybody's cold."];
     showCard('<div class="c-kicker">MATCH COMPLETE</div><div class="c-head ' + head[1] + '">' + head[0] + '</div>' +
