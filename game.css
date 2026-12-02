@@ -529,3 +529,5 @@ body.noshake .f-arena.shake, body.noshake .f-arena.shake-big { animation: none; 
 /* fade-to-black between the last knockout and the winner screen */
 .f-fade { position: absolute; inset: 0; z-index: 60; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s ease; }
 .f-fade.on { opacity: 1; }
+/* guard meter lights up while your clean typing is guarding you */
+.f-guard.on { box-shadow: 0 0 0 2px #7cc7ff, 0 0 12px #7cc7ff; }

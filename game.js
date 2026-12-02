@@ -71,7 +71,7 @@
     ["Oh no, the bus is leaving!", "Wait, who ate my Cheesy Poofs?", "Kenny, put the parka down!", "Hey! That's not fair, dude.", "Ready? Set. Type!", "Is that your best combo?", "Snow day! No school, just fighting.", "Mom, I'm busy. Winning!", "Dude, your typing is weak.", "Seriously? Again?", "That's it, I'm going home!", "Okay, okay... one more round.", "Butters, stop apologizing!", "Whatever, I do what I want!", "Type faster, the teacher is coming!", "Wow, nice combo, dude!", "Respect my keyboard skills!", "No way! Rematch, right now.", "Hey, Kyle! Your typing is weak.", "Stan, why are you just standing there?", "Ouch! That one actually hurt.", "Kenny? Are you still alive?", "Cartman, give back the Cheesy Poofs!", "Fighting is bad, okay?", "Oh hamburgers, I messed up again!", "Dude! Did you see that uppercut?", "Hold on, my mittens are stuck.", "Who invited Butters? Seriously.", "Wait... is that Mr Hankey?", "Hello? Is anyone even typing?", "You call that a punch? Ha!", "Sweet! Kickin' rad, dude.", "I'm not fat, I'm big boned!", "Ugh, my fingers are freezing.", "Don't tell my mom, okay?", "Hey, no fair! You cheated!", "Come on, man. Focus!", "Oh my God, you hit Kenny!", "Well, that escalated quickly.", "Ready or not, here I come!", "Phew, that was close!", "Okay, fine. You win this round.", "Not bad... for a beginner.", "Ha! Too slow, slowpoke!", "What? How did you type that?", "Hey! Watch the hat, dude!", "Really? A kick to the face?", "Bring it on, tough guy!", "Uh oh. Somebody call Chef.", "Wait, what's the score again?", "Nope. Not today, buddy!", "Hey, Wendy! Are you watching this?", "Dude, this is pretty messed up.", "Okay! Time for my special move.", "Yes! Combo, combo, combo!", "Go home, you're tired.", "Ugh... I need hot cocoa.", "Aw, man! My keyboard froze.", "Fine! Let's go again."]
   ];
   const TIPS = ["Every finished WORD is an attack. Long words hit harder.", "Clean words build your COMBO and fill your SPECIAL meter.",
-    "When SPECIAL is full, your next word unleashes your signature move!", "Hold ↓ to block when the opponent glows red. Watch your guard meter.",
+    "When SPECIAL is full, your next word unleashes your signature move!", "Keep typing cleanly to block - your typing rhythm is your guard. Typos drop it!",
     "Too many typos and the opponent punishes you. Accuracy first!", "Round 2 needs Capitals. Round 3 adds punctuation too.",
     "Win the round on the clock and your fighter finishes it with a special move."];
 
@@ -245,7 +245,7 @@
   const fxPool = []; let fxI = 0;
 
   const G = { on: false, mode: "cpu", state: "off", paused: false, round: 0, timeLeft: ROUND_TIME, t: 0, tl: null, tlI: 0, hitstop: 0, timeScale: 1, slowT: 0,
-    text: "", pos: 0, wordStart: 0, wordErr: false, wordStarted: false, combo: 0, rng: Math.random, seed: 1, ai: 0, guard: 1, blockHeld: false, errHeat: 0,
+    text: "", pos: 0, wordStart: 0, wordErr: false, wordStarted: false, combo: 0, rng: Math.random, seed: 1, ai: 0, guard: 1, lastKey: -9, guardOn: false, errHeat: 0,
     r: null, rounds: [], W: 1, H: 1, fs: 200, lastCd: -1, camX: 0, camY: 0, chase: null, chaseCool: 0, streak: { f: null, n: 0 }, lastTalk: 0, gt: 0, lowTalk: [false, false], fxCool: 0, cine: false, seq: null, remoteBlock: false, wordsFxT: 0, specialReady: false, pendingStart: null };
   const newStats = () => ({ correct: 0, incorrect: 0, words: 0, attempted: 0, active: 0, best: 0, dealt: 0, taken: 0 });
   const isAuth = () => G.mode !== "guest";
@@ -336,6 +336,15 @@
     if (G.chaseCool > 0) G.chaseCool -= dt;
     if (G.chase && G.chase.wait != null && (G.chase.wait -= dt) <= 0) { const c = G.chase; c.wait = null; chase(c.att, c.def); }
     if (G.chase && G.chase.wait == null && (G.chase.life = (G.chase.life || 0) + dt) > 2.6) G.chase = null; // safety
+    // attacks frozen on their impact pose: steer into the target, land the moment they touch
+    for (const f of [opp, ply]) {
+      const w = f.hitWait; if (!w) continue;
+      const d = other(f); w.t += dt;
+      if (f.state !== "attack") { cancelHit(f); continue; }
+      f.dashTo = d.x - dir(f) * G.fs * w.reach;
+      if (w.t > .22 && Math.abs(f.y - d.y) >= G.fs * .26) { f.y += (d.y - f.y) * Math.min(1, dt * 9); f.vy *= Math.exp(-6 * dt); if (f.y > 1) f.air = true; }
+      if (touching(f, d, w.reach)) w.fire(); else if (w.t > 1.2) cancelHit(f);
+    }
     // keep fighters from passing through each other
     const minGap = G.fs * .34;
     if (ply.x - opp.x < minGap) { const c = (ply.x + opp.x) / 2; opp.x = c - minGap / 2; ply.x = c + minGap / 2; }
@@ -355,7 +364,8 @@
     G.chase = { att, def, life: 0 };
     att.pendingHit = null; att.state = "attack";
     startAttack(att, "spike", { auth: isAuth(), chase: true });
-    att.air = true; att.vy = Math.max(def.vy * 1.12, G.H * 2.2) + G.H * .9; // leap up past them
+    const g = G.H * 4.2, top = def.y + Math.max(0, def.vy) ** 2 / (2 * g); // where they'll peak
+    att.air = true; att.vy = Math.sqrt(2 * g * Math.max(G.fs * .3, top + G.fs * .2 - att.y)); // leap up to meet them
     att.dashTo = def.x - dir(att) * G.fs * .3; spinStart(att, "z", 360 * dir(att), .32);
     Snd.sfx("whoosh_big", .8); pop("AIR CHASE!", att.x, false, "move");
   }
@@ -452,9 +462,17 @@
     return r < .3 ? "heavy" : r < .5 ? "upper" : r < .65 ? "spin" : r < .8 ? "flurry" : pick1(["frontflip", "backflip", "axe"]);
   }
   // starts an attack animation; `auth` resolves the hit locally at the impact frame
+  // fighters are really touching: close enough sideways AND at the same height
+  function touching(att, def, reach) { return Math.abs(att.y - def.y) < G.fs * .26 && Math.abs(att.x - def.x) < G.fs * ((reach || .6) + .4); }
+  // an attack that hasn't connected yet: land it only if they're touching, otherwise it whiffs
+  function flushHit(f) {
+    const p = f.pendingHit; if (!p) return;
+    if (touching(f, other(f), MOVES[f.move] && MOVES[f.move].reach)) p(); else cancelHit(f);
+  }
+  function cancelHit(f) { f.pendingHit = null; f.hitWait = null; if (f.holding && f.holdAt >= 0 && f.state === "attack") { f.holding = false; f.holdAt = -1; } }
   function startAttack(att, mv, o = {}) {
     const def = other(att), m = MOVES[mv];
-    if (att.pendingHit) { const p = att.pendingHit; att.pendingHit = null; p(); }
+    flushHit(att);
     att.state = "attack"; att.move = mv; att.el.classList.add("front"); def.el.classList.remove("front");
     att.dashTo = def.x - dir(att) * G.fs * m.reach;
     if (Math.abs(att.dashTo - att.x) > G.fs * .2) ghost(att);
@@ -470,7 +488,12 @@
     if (m.lunge) { ghost(att); setTimeout(() => ghost(att), 60); el.speed.classList.add("on"); setTimeout(() => { if (!G.cine) el.speed.classList.remove("on"); }, 380); }
     if (m.name && !o.cine && !o.chainLeft && G.state === "playing") pop(m.name, att.x, false, "move");
     Snd.sfx(m.swing, .55, rand(.95, 1.08));
-    const hit = () => { att.pendingHit = null; if (o.auth) resolveHit(att, mv, o); };
+    const fire = () => { att.pendingHit = null; att.hitWait = null; if (att.holding) { att.holding = false; att.holdAt = -1; } if (o.auth) resolveHit(att, mv, o); };
+    // the blow only lands when it physically reaches them: freeze on the impact pose until the fighters meet
+    const hit = () => {
+      if (o.cine || !G.on || touching(att, def, m.reach)) { fire(); return; }
+      if (!att.hitWait) { att.hitWait = { fire, t: 0, reach: m.reach }; att.holding = true; att.holdAt = att.frame; }
+    };
     att.pendingHit = hit;
     play(att, m.anim, { fps: m.fps * P[att.id].atk * (o.speed || 1), onFrame(fr) { if (fr === m.imp && att.pendingHit === hit) hit(); },
       onEnd() {
@@ -484,9 +507,9 @@
     const def = other(att), m = MOVES[mv];
     let blocked = false;
     if (!o.cine) {
-      if (def === ply) blocked = ply.state === "block";
+      if (def === ply) blocked = typingGuard();
       else if (G.mode === "cpu") blocked = def.state === "idle" && Math.random() < 1.6 * P[def.id].block * (G.combo >= 5 ? .3 : 1) * aiDiff().block;
-      else blocked = G.remoteBlock && def.state !== "attack";
+      else blocked = G.remoteBlock && !def.air && !TOUGH.includes(def.state);
     }
     let dmg = m.dmg * (o.mult || 1);
     if (att === opp && G.mode === "cpu") dmg *= 1.75 * P[opp.id].dmg * [1, 1.12, 1.25][G.round] * aiDiff().dmg; // CPU hits are tuned to be a real threat
@@ -507,11 +530,13 @@
     if (att === opp && !h.blocked && !h.cine) { ply.meter = Math.max(0, ply.meter - .04); setMeter(ply); opp.meter = Math.min(1, opp.meter + .05); setMeter(opp); }
     if (h.blocked) {
       Snd.sfx("block", .7); spawnFx("hit_spark_small", x, y, G.fs * .26);
+      if (def === ply) { G.guard = Math.max(0, G.guard - .45); guardSync(); }
+      if (G.mode !== "cpu" || def === ply) pop("BLOCKED!", def.x, false, "move");
       def.kx = dir(att) * G.fs * 1.2;
       if (def !== ply && def.state === "idle" && !def.air && Math.random() < .4) { // CPU dodges with a back flip
         def.kx = dir(att) * G.fs * 4; def.air = true; def.vy = G.H * .5 * 2.4; spinStart(def, "z", -360 * dir(def), .5); pop("DODGE!", def.x, false, "move"); Snd.sfx("whoosh_big", .5); return;
       }
-      if (def.state === "idle" && def !== ply) { def.state = "block"; play(def, "block", { fps: 16, onEnd() { if (def.state === "block") toIdle(def); } }); }
+      if (def.state === "idle") { def.state = "block"; play(def, "block", { fps: 16, onEnd() { if (def.state === "block") toIdle(def); } }); }
       return;
     }
     Snd.sfx(m.sfx, heavy ? .95 : .75, rand(.92, 1.06));
@@ -526,7 +551,7 @@
     // reaction
     if (def.state === "windup" && (heavy || h.final)) { def.windup = 0; def.el.classList.remove("tele"); G.ai = rand(...P[def.id].ai) * aiScale(); }
     if (def.state === "windup") { def.el.classList.add("hurt"); setTimeout(() => def.el.classList.remove("hurt"), 90); return; } // light hits don't stop a wind-up
-    if (def.pendingHit) { const p = def.pendingHit; def.pendingHit = null; p(); }
+    flushHit(def);
     if (def.state === "attack" && !heavy && !h.final) return; // light hits don't interrupt an attack
     def.dashTo = null; def.kx = dir(att) * G.fs * m.knock * 6;
     if (h.final || h.last) { knockdown(def, att); return; }
@@ -650,16 +675,20 @@
     const r = $("fUltRib"); if (on) { r.style.setProperty("--accent", ACCENT[att.id]); r.querySelector("b").textContent = SPECIAL[att.id]; }
     r.classList.toggle("on", on);
   }
-  /* ---------- blocking ---------- */
-  function blockDown() {
-    if (G.state !== "playing" || G.cine || G.blockHeld) return; G.blockHeld = true;
-    if (G.guard <= .05 || ["attack", "hit", "airhit", "down"].includes(ply.state)) return;
-    ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); if (G.mode === "guest") Net.send({ t: "blk", on: true });
+  /* ---------- blocking: your typing is your guard ----------
+     While you're typing steadily and cleanly (a correct key in the last moment, no typo in this word)
+     you're guarded and incoming hits are blocked. Every block costs guard; clean keys refill it, typos drain it. */
+  const TOUGH = ["hit", "airhit", "down"];
+  function typingGuard() {
+    return G.state === "playing" && !G.cine && G.gt - G.lastKey < .45 && !G.wordErr && G.guard >= .35 && !ply.air && !TOUGH.includes(ply.state);
   }
-  function blockUp() {
-    G.blockHeld = false; if (G.mode === "guest") Net.send({ t: "blk", on: false });
-    if (ply.state !== "block") return; ply.el.classList.remove("guard"); ply.holding = false; ply.fps = 16; ply.onEnd = () => { if (ply.state === "block") toIdle(ply); };
+  function guardSync(force) {
+    const on = typingGuard();
+    if (on === G.guardOn && !force) return;
+    G.guardOn = on; ply.el.classList.toggle("guard", on);
+    if (G.mode !== "cpu") Net.send({ t: "blk", on });
   }
+  function guardOff() { G.guardOn = false; G.remoteBlock = false; ply.el.classList.remove("guard"); opp.el.classList.remove("guard"); }
 
   /* ---------- typing ---------- */
   function typeChar(ch) {
@@ -667,21 +696,21 @@
     if (!G.wordStarted) { G.wordStarted = true; G.wordStart = G.pos; G.wordErr = false; G.r.attempted++; }
     const exp = G.text[G.pos];
     if (ch === exp) {
-      G.pos++; G.r.correct++;
+      G.pos++; G.r.correct++; G.lastKey = G.gt; G.guard = Math.min(1, G.guard + .02);
       if (G.pos % 3 === 0) Snd.sfx("key", .25, rand(.9, 1.15));
       const next = G.text[G.pos];
       if (exp !== " " && (next === " " || next === undefined)) completeWord(G.text.slice(G.wordStart, G.pos));
       if (next === " " || exp === " ") { if (exp === " ") { G.wordStarted = false; } }
       refill(); renderTape();
     } else {
-      G.r.incorrect++; G.wordErr = true; Snd.sfx("error", .45); markBad();
+      G.r.incorrect++; G.wordErr = true; G.guard = Math.max(0, G.guard - .2); Snd.sfx("error", .45); markBad();
       if (G.combo > 0) { G.combo = 0; setCombo(true); }
       if (G.mode === "cpu") {
         G.errHeat += 1;
         if (G.errHeat >= 2.4 && opp.state === "idle") { G.errHeat = 0; pop("SLOPPY!", ply.x, true); el.label.classList.remove("warn"); void el.label.offsetWidth; el.label.classList.add("warn"); aiStart(true); }
       }
     }
-    updStats();
+    updStats(); guardSync();
   }
   function completeWord(word) {
     G.wordStarted = false;
@@ -693,7 +722,7 @@
     }
     if (clean && ply.meter >= 1 && !G.cine) { special(ply); return; }
     const mv = chooseMove(word, clean), mult = (1 + Math.min(G.combo, 15) * .03) * (clean ? 1 : .6);
-    if (G.chase && G.chase.att === ply && ply.pendingHit) { if (isAuth()) resolveHit(ply, "jab", { mult }); else Net.send({ t: "atk", mv: "jab", mult }); return; }
+    if (G.chase && G.chase.att === ply && ply.pendingHit) return; // the air spike is already on its way
     if (G.mode === "guest") { startAttack(ply, mv, { auth: false }); Net.send({ t: "atk", mv, mult }); }
     else { startAttack(ply, mv, { auth: true, mult }); if (G.mode === "host") Net.send({ t: "anim", mv }); }
   }
@@ -702,12 +731,10 @@
     if (G.vid) { if (["Enter", " ", "Escape"].includes(e.key)) { e.preventDefault(); G.vid.finish(); } else e.preventDefault(); return; }
     if (e.key === "Escape") { e.preventDefault(); if (G.paused) resume(); else if (["intro", "intro0", "playing", "ending"].includes(G.state)) pause(); return; }
     if (G.paused) return;
-    if (e.key === "ArrowDown") { e.preventDefault(); blockDown(); return; }
     if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); typeChar(e.key);
   }
   document.addEventListener("keydown", onKey, true);
-  document.addEventListener("keyup", e => { if (G.on && e.key === "ArrowDown") blockUp(); }, true);
   addEventListener("blur", () => { if (G.on && G.mode === "cpu" && !G.paused && ["intro", "playing"].includes(G.state)) pause(); });
 
   /* ---------- rounds ---------- */
@@ -721,7 +748,7 @@
     G.camX = G.W / 2; G.camY = 0; G.chase = null; G.chaseCool = 0; f0slam(); G.streak = { f: null, n: 0 }; G.lowTalk = [false, false]; G.lastTalk = G.gt - 3;
   }
   function phaseIntro(i, seed) {
-    G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.blockHeld = false; G.errHeat = 0; G.cine = false; G.seq = null;
+    G.round = i; G.timeLeft = ROUND_TIME; G.r = newStats(); G.combo = 0; G.bag = null; G.guard = 1; G.lastKey = -9; G.guardOn = false; G.remoteBlock = false; G.errHeat = 0; G.cine = false; G.seq = null;
     G.seed = seed; G.rng = mulberry(seed + i * 977); G.text = ""; G.pos = 0; G.wordStarted = false;
     hideCard(); resetFighters(i === 0); setCombo(false); updStats(); el.speed.classList.remove("on"); el.vig.classList.remove("on"); el.cam.classList.remove("zoom", "zoom-s", "focus"); el.cam.style.transform = el.arena.style.transform = ""; el.root.classList.remove("ultcam"); $("fUlt").classList.remove("on", "out"); $("fUltRib").classList.remove("on"); [el.spL, el.spR].forEach(m => m.classList.remove("show", "burst"));
     el.round.textContent = ROUNDS[i].name; el.timer.textContent = ROUND_TIME; el.timer.classList.remove("hurry");
@@ -759,7 +786,7 @@
   function endRound(reason, forced) {
     if (G.state !== "playing") return;
     if (G.mode === "guest" && !forced) return; // host decides
-    G.state = "ending"; G.t = 0; el.ticker.classList.add("off"); blockUp(); el.root.classList.add("cine"); opp.el.classList.remove("tele");
+    G.state = "ending"; G.t = 0; el.ticker.classList.add("off"); guardOff(); el.root.classList.add("cine"); opp.el.classList.remove("tele");
     if (opp.state === "windup") toIdle(opp);
     const winner = forced ? forced.winner : (ply.hp > opp.hp ? "ply" : opp.hp > ply.hp ? "opp" : "draw");
     const rec = { ...G.r, winner, plyHp: Math.round(ply.hp), oppHp: Math.round(opp.hp), reason };
@@ -874,9 +901,8 @@
     if (G.tl && G.tlI < G.tl.length && ["intro0", "intro", "ending"].includes(G.state)) { G.t += dt; while (G.tl && G.tlI < G.tl.length && G.t >= G.tl[G.tlI][0]) G.tl[G.tlI++][1](); }
     if (G.state === "playing") {
       if (!G.cine) { G.timeLeft -= raw; G.r.active += raw; } G.gt += raw;
-      if (ply.state === "block") { G.guard = Math.max(0, G.guard - raw * .45); if (G.guard <= 0) blockUp(); } else G.guard = Math.min(1, G.guard + raw * .22);
-      el.guard.style.width = (G.guard * 100).toFixed(0) + "%";
-      if (G.blockHeld && ply.state === "idle" && G.guard > .15) { ply.state = "block"; ply.el.classList.add("guard"); play(ply, "block", { fps: 16, holdAt: 1 }); }
+      G.guard = Math.min(1, G.guard + raw * .03); guardSync();
+      el.guard.style.width = (G.guard * 100).toFixed(0) + "%"; el.guard.parentNode.classList.toggle("on", G.guardOn);
       G.errHeat = Math.max(0, G.errHeat - raw * .55);
       if (G.mode === "cpu" && !G.cine) {
         opp.meter = Math.min(1, opp.meter + raw * .009 * aiDiff().meter); setMeter(opp);
@@ -888,7 +914,7 @@
       if (G.timeLeft <= 0 && isAuth() && !G.cine) { el.timer.textContent = 0; endRound("time"); }
     } else if (G.state === "card") {
       G.t -= raw; const n = Math.max(1, Math.ceil(G.t));
-      if (n !== G.lastCd && G.t <= 3) { G.lastCd = n; Snd.ann("n" + n, .9); }
+      if (n !== G.lastCd && G.t <= 3) G.lastCd = n;
       if (G.t <= 0 && isAuth()) { G.state = "between"; nextRound(); }
     }
   }
@@ -972,7 +998,7 @@
       case "go": if (G.mode === "guest" && G.state !== "playing") beginPlay(); break;
       case "intro": if (G.mode === "guest") phaseIntro(m.i, G.seed); break;
       case "tick": if (G.mode === "guest") { G.timeLeft = m.s; el.timer.textContent = m.s; el.timer.classList.toggle("hurry", m.s <= 5); } break;
-      case "blk": G.remoteBlock = m.on; if (m.on && opp.state === "idle") { opp.state = "block"; play(opp, "block", { fps: 16, holdAt: 1 }); } else if (!m.on && opp.state === "block") toIdle(opp); break;
+      case "blk": G.remoteBlock = m.on; opp.el.classList.toggle("guard", m.on); break; // their typing rhythm is their guard
       case "atk": if (G.mode === "host" && G.state === "playing" && !G.cine) startAttack(opp, m.mv, { auth: true, mult: m.mult }); break; // guest attacked
       case "anim": if (G.mode === "guest" && !G.cine) startAttack(opp, m.mv, { auth: false }); break; // host attacked
       case "hit": if (G.mode === "guest") { const att = m.a === "H" ? opp : ply; applyHit(att, m.mv, { dmg: m.dmg, blocked: m.blocked, final: m.final, cine: m.cine, last: m.last, big: m.big }); ply.hp = m.hpG; opp.hp = m.hpH; setHp(ply); setHp(opp); } break;
